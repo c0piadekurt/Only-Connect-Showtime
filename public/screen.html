@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pantalla · Conexiones</title>
+<link rel="stylesheet" href="/css/app.css">
+<style>
+  html, body { overflow: hidden; }
+  #root { position: fixed; inset: 0; }
+  #sound { position: fixed; inset: 0; z-index: 20; background: rgba(5,10,30,.92); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; text-align: center; }
+  #sound button { font-size: 1.4rem; padding: 16px 30px; }
+  #status { position: fixed; left: 8px; bottom: 8px; z-index: 30; font: 12px system-ui; color: #ff8a80; }
+  #audiowarn { position: fixed; right: 8px; bottom: 8px; z-index: 30; font: 13px system-ui; color: #fff; background: rgba(160,40,30,.92); border: 0; border-radius: 8px; padding: 8px 12px; cursor: pointer; max-width: 46vw; text-align: left; }
+  #audiowarn[hidden] { display: none; }
+</style>
+</head>
+<body>
+<div id="root" data-render></div>
+<div id="sound">
+  <h1 style="font-family:Georgia,serif;color:var(--gold);margin:0">Pantalla pública</h1>
+  <div class="muted">Pulsa para activar el sonido y poner el navegador a pantalla completa (F11).</div>
+  <button class="btn" id="on">🔊 Activar sonido y empezar</button>
+  <button class="btn ghost sm" id="mute">Entrar sin sonido</button>
+</div>
+<div id="status"></div>
+<button id="audiowarn" hidden></button>
+<div id="dbg" hidden style="position:fixed;left:8px;top:8px;z-index:40;background:rgba(0,0,0,.85);color:#9f9;font:12px/1.4 monospace;padding:8px 10px;border-radius:8px;max-width:50vw;white-space:pre-wrap"></div>
+<button id="dbgtest" hidden style="position:fixed;left:8px;bottom:40px;z-index:40;padding:8px 12px">🔔 Probar sonido</button>
+<script src="/js/common.js"></script>
+<script src="/js/client.js"></script>
+<script src="/js/render.js"></script>
+<script src="/js/audio.js"></script>
+<script>
+(function () {
+  var root = document.getElementById('root');
+  var $ = function (i) { return document.getElementById(i); }, last = null;
+  function warn(html) { var w = $('audiowarn'); w.hidden = !html; if (html) w.innerHTML = html; }
+  function activate() { OCAudio.enable(); OCAudio.retry(); $('sound').hidden = true; warn(''); if (last) OCAudio.update(last); }
+  $('on').onclick = activate;
+  $('mute').onclick = function () { $('sound').hidden = true; warn('🔇 Sin sonido · pulsa aquí para activarlo'); };
+  $('audiowarn').onclick = activate;
+  OCAudio.onProblem(function (p) {
+    if (!p) return warn(OCAudio.isEnabled() ? '' : '🔇 Sin sonido · pulsa aquí para activarlo');
+    if (p.kind === 'blocked') warn('🔇 El navegador ha bloqueado el audio · pulsa aquí para activarlo');
+    else warn('⚠ No se puede reproducir «' + p.slot + '» (formato no compatible o archivo dañado). Prueba a subirlo como mp3.');
+  });
+  if (OC.qs.debug) {   // /screen.html?room=XXXX&debug=1
+    $('dbg').hidden = false; $('dbgtest').hidden = false;
+    $('dbgtest').onclick = function () { OCAudio.test(); $('sound').hidden = true; };
+    setInterval(function () { var s = OCAudio.status(last); $('dbg').textContent = 'DIAGNÓSTICO DE AUDIO\n' + Object.keys(s).map(function (k) { return k + ': ' + s[k]; }).join('\n'); }, 500);
+  }
+  if (!OC.qs.room) { document.getElementById('status').textContent = 'Falta ?room=CÓDIGO'; return; }
+  OC.connect({
+    room: OC.qs.room.toUpperCase(), role: 'screen',
+    onState: function (st) { last = st; Render.applyTextures(st.assets); Render.render(root, st, {}); OCAudio.update(st); },
+    onStatus: function (s) { document.getElementById('status').textContent = s === 'ok' ? '' : s === 'closed' ? 'Sala no encontrada' : 'Reconectando…'; },
+  });
+})();
+</script>
+</body>
+</html>

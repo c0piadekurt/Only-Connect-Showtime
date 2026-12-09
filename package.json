@@ -1,0 +1,9 @@
+{
+  "name": "conexiones",
+  "version": "1.0.0",
+  "description": "Kit web de concurso de conexiones: control, pantalla y mandos de jugador en tiempo real",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=18" },
+  "license": "MIT"
+}

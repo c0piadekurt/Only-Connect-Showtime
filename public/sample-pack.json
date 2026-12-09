@@ -1,0 +1,248 @@
+{
+  "title": "Concurso de ejemplo",
+  "settings": {},
+  "r1": [
+    {
+      "connection": "Caballos famosos",
+      "clues": [
+        "Rocinante",
+        "Babieca",
+        "Bucéfalo",
+        "Pegaso"
+      ]
+    },
+    {
+      "connection": "Cosas que se pierden (expresiones)",
+      "clues": [
+        "Norte",
+        "Tren",
+        "Hilo",
+        "Paciencia"
+      ]
+    },
+    {
+      "connection": "Palíndromos",
+      "clues": [
+        "Radar",
+        "Ojo",
+        "Anilina",
+        "Reconocer"
+      ]
+    },
+    {
+      "connection": "Bailes populares españoles",
+      "clues": [
+        "Jota",
+        "Sevillanas",
+        "Fandango",
+        "Muñeira"
+      ]
+    },
+    {
+      "connection": "Cosas que tienen dientes",
+      "clues": [
+        "Peine",
+        "Sierra",
+        "Engranaje",
+        "Ajo"
+      ]
+    },
+    {
+      "connection": "Pintores españoles",
+      "clues": [
+        "Goya",
+        "Velázquez",
+        "Murillo",
+        "Zurbarán"
+      ]
+    }
+  ],
+  "r2": [
+    {
+      "connection": "Números primos",
+      "clues": [
+        "2",
+        "3",
+        "5"
+      ],
+      "answer": "7"
+    },
+    {
+      "connection": "Planetas, por orden desde el Sol",
+      "clues": [
+        "Mercurio",
+        "Venus",
+        "Tierra"
+      ],
+      "answer": "Marte"
+    },
+    {
+      "connection": "Meses alternos",
+      "clues": [
+        "Enero",
+        "Marzo",
+        "Mayo"
+      ],
+      "answer": "Julio"
+    },
+    {
+      "connection": "Cuadrados perfectos",
+      "clues": [
+        "1",
+        "4",
+        "9"
+      ],
+      "answer": "16"
+    },
+    {
+      "connection": "Notas musicales",
+      "clues": [
+        "Do",
+        "Re",
+        "Mi"
+      ],
+      "answer": "Fa"
+    },
+    {
+      "connection": "Estaciones del año",
+      "clues": [
+        "Primavera",
+        "Verano",
+        "Otoño"
+      ],
+      "answer": "Invierno"
+    }
+  ],
+  "r3": [
+    {
+      "groups": [
+        {
+          "connection": "Mares",
+          "items": [
+            "Caribe",
+            "Egeo",
+            "Báltico",
+            "Negro"
+          ]
+        },
+        {
+          "connection": "Piezas de ajedrez",
+          "items": [
+            "Torre",
+            "Alfil",
+            "Peón",
+            "Dama"
+          ]
+        },
+        {
+          "connection": "Palos de la baraja española",
+          "items": [
+            "Oros",
+            "Copas",
+            "Espadas",
+            "Bastos"
+          ]
+        },
+        {
+          "connection": "Ríos de España",
+          "items": [
+            "Ebro",
+            "Tajo",
+            "Duero",
+            "Miño"
+          ]
+        }
+      ]
+    },
+    {
+      "groups": [
+        {
+          "connection": "Metales",
+          "items": [
+            "Oro",
+            "Plata",
+            "Cobre",
+            "Hierro"
+          ]
+        },
+        {
+          "connection": "Frutos secos",
+          "items": [
+            "Nuez",
+            "Almendra",
+            "Avellana",
+            "Pistacho"
+          ]
+        },
+        {
+          "connection": "Instrumentos de cuerda",
+          "items": [
+            "Violín",
+            "Arpa",
+            "Guitarra",
+            "Laúd"
+          ]
+        },
+        {
+          "connection": "Dioses griegos",
+          "items": [
+            "Zeus",
+            "Hera",
+            "Ares",
+            "Apolo"
+          ]
+        }
+      ]
+    }
+  ],
+  "r4": [
+    {
+      "category": "Capitales europeas",
+      "items": [
+        {
+          "answer": "Madrid"
+        },
+        {
+          "answer": "Lisboa"
+        },
+        {
+          "answer": "Berlín"
+        },
+        {
+          "answer": "Viena"
+        }
+      ]
+    },
+    {
+      "category": "Instrumentos musicales",
+      "items": [
+        {
+          "answer": "Trompeta"
+        },
+        {
+          "answer": "Violonchelo"
+        },
+        {
+          "answer": "Acordeón"
+        },
+        {
+          "answer": "Clarinete"
+        }
+      ]
+    }
+  ],
+  "r5": [
+    {
+      "answer": "Mediterráneo",
+      "hint": "Mar"
+    },
+    {
+      "answer": "Constantinopla",
+      "hint": "Ciudad"
+    },
+    {
+      "answer": "Hipopótamo",
+      "hint": "Animal"
+    }
+  ]
+}
