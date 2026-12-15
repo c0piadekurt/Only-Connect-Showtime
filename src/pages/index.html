@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Conexiones · kit de concurso</title>
+<link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+<div class="page">
+  <h1>Conexiones</h1>
+  <p class="muted">Kit web para montar vuestro propio concurso de conexiones: control del presentador, pantalla pública y mandos de jugador en tiempo real.</p>
+
+  <div class="card">
+    <h2>Soy el presentador</h2>
+    <div id="pinrow" hidden><label>PIN del servidor</label><input id="pin" type="password" autocomplete="off"></div>
+    <div class="row" style="margin-top:10px"><button class="btn" id="create">Crear partida nueva</button></div>
+    <div class="err" id="err1"></div>
+    <div id="mine"></div>
+  </div>
+
+  <div class="card">
+    <h2>Unirme a una partida</h2>
+    <label>Código de sala (4 letras)</label>
+    <input id="code" maxlength="4" autocapitalize="characters" placeholder="ABCD" style="text-transform:uppercase;letter-spacing:.3em;font-size:1.4rem;max-width:200px">
+    <div class="row" style="margin-top:12px">
+      <button class="btn" id="goPlay">Entrar como jugador</button>
+      <button class="btn alt" id="goScreen">Abrir pantalla pública</button>
+    </div>
+    <div class="err" id="err2"></div>
+  </div>
+</div>
+<script src="/js/client.js"></script>
+<script>
+(function () {
+  var $ = function (i) { return document.getElementById(i); };
+  OC.api('/api/config', { method: 'GET' }).then(function (c) { if (c.pin) $('pinrow').hidden = false; });
+  $('create').onclick = async function () {
+    $('err1').textContent = '';
+    try {
+      var r = await OC.api('/api/create', { body: { pin: $('pin').value } });
+      localStorage.setItem('oc_host_' + r.code, r.token);
+      location.href = '/host.html?room=' + r.code;
+    } catch (e) { $('err1').textContent = e.message; }
+  };
+  var mine = [];
+  try { for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (k.indexOf('oc_host_') === 0) mine.push(k.slice(8)); } } catch (e) {}
+  if (mine.length) $('mine').innerHTML = '<label>Tus salas anteriores</label><div class="row">' + mine.map(function (c) { return '<a class="btn alt sm" href="/host.html?room=' + c + '">Retomar ' + c + '</a>'; }).join('') + '</div>';
+  function go(path) {
+    var c = $('code').value.trim().toUpperCase();
+    if (c.length !== 4) { $('err2').textContent = 'El código tiene 4 letras'; return; }
+    location.href = path + '?room=' + c;
+  }
+  $('goPlay').onclick = function () { go('/play.html'); };
+  $('goScreen').onclick = function () { go('/screen.html'); };
+  var r = OC.qs.room; if (r) $('code').value = r;
+})();
+</script>
+</body>
+</html>

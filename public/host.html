@@ -4,7 +4,174 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Control · Conexiones</title>
-<link rel="stylesheet" href="/css/app.css">
+<style>
+:root {
+  --bg: #0a1230; --bg2: #101d45; --panel: #15254f; --line: #28407f;
+  --ink: #eef3ff; --dim: #9db0e0; --gold: #e8b74a; --teal: #2bb5b0;
+  --t1: #ff3fbf; --t2: #3fd6f5;   /* izquierda: magenta · derecha: cian */
+  --g0: #e8c547; --g1: #5fbf7f; --g2: #4aa3e8; --g3: #b36ae0;
+  --tex-bg: none; --tex-card: none; --tex-wall: none;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font-family: system-ui, "Segoe UI", Roboto, sans-serif; }
+button { font: inherit; cursor: pointer; }
+a { color: var(--gold); }
+
+/* ---------- Escenario (pantalla / jugador / vista previa) ---------- */
+.stage-wrap { width: 100%; height: 100%; container-type: size; }
+.stage {
+  position: relative; width: 100%; height: 100%; overflow: hidden;
+  background: var(--tex-bg), radial-gradient(ellipse at 50% 30%, #1a2f6b 0%, var(--bg) 70%);
+  background-size: cover; background-position: center;
+  font-family: "Palatino Linotype", "Book Antiqua", Georgia, serif;
+  display: flex; flex-direction: column;
+}
+.scene { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 3cqmin 4cqmin 1cqmin; gap: 2.4cqmin; text-align: center; }
+.kicker { font-size: 2.2cqmin; letter-spacing: .35em; text-transform: uppercase; color: var(--gold); }
+.big { font-size: 7cqmin; font-weight: 700; margin: 0; letter-spacing: .02em; }
+.mid { font-size: 3.4cqmin; color: var(--dim); max-width: 80%; line-height: 1.35; }
+.code { font-size: 11cqmin; font-weight: 700; letter-spacing: .25em; color: var(--gold); font-family: ui-monospace, Menlo, monospace; }
+.logo { max-height: 22cqmin; max-width: 60%; object-fit: contain; }
+
+.teamcols { display: flex; gap: 4cqmin; width: 90%; justify-content: center; }
+.teamcol { flex: 1; background: rgba(0,0,0,.25); border: .3cqmin solid var(--line); border-radius: 1.5cqmin; padding: 1.5cqmin; min-height: 14cqmin; }
+.teamcol h3 { margin: 0 0 1cqmin; font-size: 3cqmin; }
+.teamcol.t1 h3 { color: var(--t1); } .teamcol.t2 h3 { color: var(--t2); }
+.teamcol span { display: inline-block; margin: .3cqmin .6cqmin; font-size: 2.4cqmin; font-family: system-ui, sans-serif; }
+.teamcol span.off { opacity: .4; }
+
+/* Rejilla de jeroglíficos */
+.glyphs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2.4cqmin; width: min(92%, 150cqh); flex: 1; min-height: 0; max-height: 62cqh; }
+.glyph { background: var(--tex-card), linear-gradient(160deg, #1d3a80, #132a5e); background-size: cover; border: .35cqmin solid var(--gold); border-radius: 2cqmin; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1cqmin; font-size: 11cqmin; min-height: 0; overflow: hidden; }
+.glyph img { max-width: 70%; max-height: 62%; object-fit: contain; }
+.glyph small { font-size: 2.4cqmin; color: var(--dim); font-family: system-ui, sans-serif; letter-spacing: .1em; }
+.glyph.used { opacity: .2; filter: grayscale(1); }
+
+/* Pistas */
+.qhead { display: flex; align-items: center; gap: 2cqmin; font-size: 4cqmin; color: var(--gold); }
+.qhead .gl { font-size: 6cqmin; } .qhead .gl img { height: 7cqmin; }
+.clues { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2cqmin; width: 96%; flex: 1; min-height: 0; max-height: 52cqh; }
+.clue { background: var(--tex-card), linear-gradient(160deg, #1f4a8f, #153a73); background-size: cover; border: .3cqmin solid #3f6fc4; border-radius: 1.6cqmin; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 1.5cqmin; font-size: 5.2cqmin; font-weight: 700; overflow-wrap: anywhere; position: relative; }
+.clue.empty { background: rgba(0,0,0,.28); border-style: dashed; border-color: var(--line); color: var(--dim); font-size: 6cqmin; font-weight: 400; }
+.clue.empty small { font-size: 2.6cqmin; font-family: system-ui, sans-serif; }
+.clue.q4 { border-color: var(--gold); }
+.clue.fresh { animation: pop .45s ease-out; }
+.conn { font-size: 5cqmin; color: var(--gold); font-weight: 700; min-height: 7cqmin; }
+@keyframes pop { from { transform: scale(.7); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* Muro */
+.wallwrap { width: 100%; flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 1.2cqmin; padding: 0 1cqmin; }
+.wallhead { display: flex; justify-content: space-between; align-items: center; font-size: 3.4cqmin; font-weight: 600; font-family: system-ui, sans-serif; padding: 1cqmin 1cqmin 0; }
+.wallhead .lives { letter-spacing: .2em; color: #ff6b6b; }
+.wall { flex: 1; min-height: 0; display: grid; grid-template-rows: repeat(4, 1fr); gap: 1.2cqmin; }
+.wrow { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1.2cqmin; min-height: 0; }
+.tile { background: var(--tex-wall), linear-gradient(160deg, #2a5db5, #1d468f); background-size: cover; color: #fff; border: .25cqmin solid #4d80da; border-radius: 1.2cqmin; font: 700 clamp(11px, 3cqmin, 44px)/1.1 "Palatino Linotype", Georgia, serif; display: flex; align-items: center; justify-content: center; text-align: center; padding: .6cqmin; overflow-wrap: anywhere; hyphens: auto; min-height: 0; min-width: 0; }
+button.tile { width: 100%; }
+.tile.blank { color: transparent; }
+.tile.sel { background: #f2f4ff; color: #12224f; border-color: var(--gold); box-shadow: 0 0 0 .5cqmin var(--gold); }
+.tile.ok { animation: pop .4s; } .tile.bad { animation: shake .45s; }
+.wrow.found { display: flex; flex-direction: column; gap: .5cqmin; padding: .8cqmin; border-radius: 1.4cqmin; color: #111; }
+.wrow.found .cap { font: 700 clamp(11px, 2.6cqmin, 36px) system-ui, sans-serif; min-height: 3cqmin; text-align: center; }
+.wrow.found .items { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 1cqmin; }
+.wrow.found .tile { background: rgba(255,255,255,.55); color: #111; border: none; font-size: clamp(11px, 2.7cqmin, 40px); }
+.wrow.c0 { background: var(--g0); } .wrow.c1 { background: var(--g1); } .wrow.c2 { background: var(--g2); } .wrow.c3 { background: var(--g3); }
+.wrow.forced { opacity: .85; }
+@keyframes shake { 20%, 60% { transform: translateX(-1cqmin); } 40%, 80% { transform: translateX(1cqmin); } }
+.hint { font-size: 2.4cqmin; color: var(--dim); font-family: system-ui, sans-serif; }
+
+/* Vocales */
+.vowels { width: 88%; display: flex; flex-direction: column; gap: 1.8cqmin; }
+.vrow { display: flex; align-items: center; justify-content: space-between; gap: 2cqmin; background: var(--tex-card), linear-gradient(160deg, #1f4a8f, #153a73); background-size: cover; border: .3cqmin solid #3f6fc4; border-radius: 1.6cqmin; padding: 1.6cqmin 3cqmin; font-size: 5.5cqmin; font-weight: 700; letter-spacing: .12em; }
+.vrow .ans { color: var(--gold); letter-spacing: .02em; font-size: 4.6cqmin; }
+.vrow small { color: var(--dim); font: 400 2.4cqmin system-ui, sans-serif; letter-spacing: 0; }
+
+/* Marcador */
+.score { display: flex; justify-content: space-between; align-items: stretch; gap: 1.5cqmin; background: rgba(0,0,0,.4); border-top: .3cqmin solid var(--line); padding: 1cqmin 2cqmin; font-family: system-ui, sans-serif; min-height: 11cqmin; }
+.score .team { display: flex; align-items: center; gap: 2cqmin; flex: 1; font-size: 3.4cqmin; font-weight: 600; min-width: 0; }
+.score .team b { font-size: 6.4cqmin; font-family: "Palatino Linotype", Georgia, serif; }
+.score .team.r { justify-content: flex-end; text-align: right; }
+.score .t1 { color: var(--t1); } .score .t2 { color: var(--t2); }
+.score .team.turn { text-decoration: underline; text-underline-offset: .8cqmin; }
+.score .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.clock { align-self: center; min-width: 14cqmin; text-align: center; font: 700 6.4cqmin ui-monospace, Menlo, monospace; padding: .4cqmin 2cqmin; border-radius: 1cqmin; background: #000; border: .3cqmin solid var(--line); }
+.clock.low { color: #ff6b6b; border-color: #ff6b6b; }
+.clock.run { border-color: var(--teal); }
+.final { display: flex; gap: 6cqmin; align-items: flex-end; }
+.final > div { text-align: center; } .final b { display: block; font-size: 16cqmin; } .final .win b { color: var(--gold); }
+.final .nm { font-size: 4cqmin; font-family: system-ui, sans-serif; }
+
+/* Pulsadores */
+.buzzban { position: absolute; left: 50%; top: 4cqmin; transform: translateX(-50%); z-index: 5; padding: 1.4cqmin 4cqmin; border-radius: 3cqmin; font: 700 5cqmin system-ui, sans-serif; background: #fff; color: #111; box-shadow: 0 0 6cqmin rgba(255,255,255,.6); animation: pop .3s; }
+.buzzban.t1 { background: var(--t1); } .buzzban.t2 { background: var(--t2); }
+.buzzdot { position: absolute; right: 2cqmin; top: 2cqmin; font: 600 2.2cqmin system-ui, sans-serif; background: rgba(0,0,0,.5); padding: .6cqmin 1.4cqmin; border-radius: 1cqmin; color: var(--teal); z-index: 4; }
+
+/* Portrait (móviles) */
+@container (max-aspect-ratio: 1/1) {
+  .clues { grid-auto-flow: row; grid-auto-columns: auto; grid-auto-rows: 1fr; max-height: none; }
+  .clue { font-size: 6cqmin; }
+  .glyphs { grid-template-columns: repeat(2, 1fr); max-height: none; }
+  .glyph { font-size: 12cqmin; }
+  .teamcols { flex-direction: column; }
+  .score .team { font-size: 3.8cqmin; } .score .team b { font-size: 7cqmin; }
+  .vrow { font-size: 5.6cqmin; padding: 2cqmin; }
+  .big { font-size: 8.5cqmin; } .mid { font-size: 4cqmin; max-width: 92%; }
+}
+
+/* ---------- Páginas con UI normal ---------- */
+.page { max-width: 880px; margin: 0 auto; padding: 24px 16px 60px; }
+.page h1 { font-family: "Palatino Linotype", Georgia, serif; font-size: 2.2rem; margin: .2em 0; color: var(--gold); }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 18px; margin: 14px 0; }
+.card h2 { margin: 0 0 10px; font-size: 1.1rem; }
+label { display: block; font-size: .85rem; color: var(--dim); margin: 8px 0 4px; }
+input, select, textarea { width: 100%; background: #0b1636; color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; font: inherit; }
+textarea { min-height: 90px; resize: vertical; }
+.btn { background: var(--gold); color: #1a1405; border: 0; border-radius: 8px; padding: 10px 16px; font-weight: 700; }
+.btn.alt { background: #223a7a; color: var(--ink); border: 1px solid var(--line); }
+.btn.ghost { background: transparent; color: var(--ink); border: 1px solid var(--line); }
+.btn.good { background: #3da86a; color: #fff; } .btn.bad { background: #c9534f; color: #fff; }
+.btn.sm { padding: 5px 9px; font-size: .82rem; border-radius: 6px; }
+.btn:disabled { opacity: .4; cursor: not-allowed; }
+.btn.on { outline: 2px solid var(--teal); }
+.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.row > * { flex: 0 0 auto; }
+.grow { flex: 1 1 0 !important; min-width: 0; }
+.muted { color: var(--dim); font-size: .88rem; }
+.err { color: #ff8a80; min-height: 1.2em; }
+.pill { display: inline-block; padding: 2px 9px; border-radius: 99px; background: #223a7a; font-size: .78rem; }
+.t1c { color: var(--t1); } .t2c { color: var(--t2); }
+
+/* Jeroglíficos */
+.hg { font-family: "Noto Sans Egyptian Hieroglyphs", "Segoe UI Historic", "Segoe UI Symbol", "Apple Symbols", sans-serif; font-weight: 400; }
+.glyphs.two { grid-template-columns: repeat(2, 1fr); width: min(70%, 110cqh); }
+.glyph.pick { font-size: 16cqmin; }
+
+/* Pistas multimedia */
+.clue.media { padding: 1cqmin; font-size: 3.4cqmin; }
+.clue .cimg { flex: 1 1 auto; min-height: 0; max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 1cqmin; }
+.clue .caud { font-size: 12cqmin; line-height: 1; animation: pulse 1.6s ease-in-out infinite; }
+.clue .ccap { font-size: 2.8cqmin; font-weight: 400; margin-top: .8cqmin; font-family: system-ui, sans-serif; }
+@keyframes pulse { 50% { transform: scale(1.12); } }
+
+/* Vocales: categoría arriba y solo la pista actual */
+.vscene { justify-content: flex-start; padding-top: 5cqmin; }
+.vcat { font: 700 6cqmin "Palatino Linotype", Georgia, serif; color: var(--gold); letter-spacing: .05em; border-bottom: .4cqmin solid var(--gold); padding: 0 4cqmin 1.2cqmin; }
+.vmid { flex: 1; width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3cqmin; min-height: 0; }
+.vbig { font: 700 13cqmin "Palatino Linotype", Georgia, serif; letter-spacing: .14em; line-height: 1.15; max-width: 94%; overflow-wrap: anywhere; animation: pop .35s ease-out; }
+.vbig.small { font-size: 9cqmin; color: var(--dim); }
+.vhint { font: 400 3.2cqmin system-ui, sans-serif; color: var(--dim); }
+.vans { font: 700 11cqmin "Palatino Linotype", Georgia, serif; color: var(--gold); animation: pop .35s ease-out; }
+
+/* Panel del presentador */
+.qbtn:disabled { opacity: .35; cursor: not-allowed; }
+.wallpick { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.wp { background: #0b1636; border: 1px solid var(--line); border-radius: 10px; padding: 10px; text-align: center; }
+.wp.cur { outline: 2px solid var(--teal); } .wp.used { opacity: .7; }
+.wpg { font-size: 3rem; line-height: 1.1; }
+
+.vwin { font: 700 8cqmin "Palatino Linotype", Georgia, serif; animation: pop .35s ease-out; margin-top: 2cqmin; }
+
+</style>
 <style>
   body { overflow-y: auto; }
   #top { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 8px 14px; background: #08102b; border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 30; }
@@ -71,10 +238,920 @@
 <div class="modal" id="mLinks"><div class="in" id="linksIn"></div></div>
 <div id="toast"></div>
 
-<script src="/js/common.js"></script>
-<script src="/js/client.js"></script>
-<script src="/js/render.js"></script>
-<script src="/js/editor.js"></script>
-<script src="/js/host.js"></script>
+<script>
+/* Código compartido entre servidor (Node) y navegador. */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.OCC = factory();
+})(typeof self !== 'undefined' ? self : this, function () {
+
+  // Los seis jeroglíficos de las rondas 1 y 2 (ch = carácter Unicode, fb = emoji de respaldo).
+  // Se pueden sustituir por imágenes (ranuras glyph_1..glyph_6).
+  const GLYPHS = [
+    { name: 'Dos juncos', ch: '\u{131CC}', fb: '🌾' },
+    { name: 'León', ch: '\u{130ED}', fb: '🦁' },
+    { name: 'Lino retorcido', ch: '\u{1339B}', fb: '🪢' },
+    { name: 'Víbora cornuda', ch: '\u{13191}', fb: '🐍' },
+    { name: 'Agua', ch: '\u{13217}', fb: '🌊' },
+    { name: 'Ojo de Horus', ch: '\u{13080}', fb: '👁️' },
+  ];
+  // En la ronda 3 los dos muros son el león (izquierda) y el agua (derecha)
+  const WALL_GLYPHS = [1, 4];
+
+  // Ranuras de recursos que se pueden subir (o dejar como archivos en data/assets/<ranura>.<ext>)
+  const AUDIO_SLOTS = [
+    ['music_lobby', 'Música · sala de espera'],
+    ['music_intro', 'Música · intro de ronda'],
+    ['music_round1', 'Música del reloj · ronda 1 (arranca con el reloj y suena hasta el final)'],
+    ['music_round2', 'Música del reloj · ronda 2 (arranca con el reloj y suena hasta el final)'],
+    ['music_wall', 'Música del reloj · ronda 3, el muro (suena hasta el final)'],
+    ['music_round4', 'Música del reloj · ronda 4, vocales (suena hasta el final)'],
+    ['music_scores', 'Música · marcador final'],
+    ['sfx_buzz_team1', 'Efecto · pulsador del EQUIPO 1'],
+    ['sfx_buzz_team2', 'Efecto · pulsador del EQUIPO 2'],
+    ['sfx_buzz', 'Efecto · pulsador genérico (solo si no hay uno por equipo)'],
+    ['sfx_correct', 'Efecto · acierto'],
+    ['sfx_wrong', 'Efecto · fallo'],
+    ['sfx_reveal', 'Efecto · revelar pista'],
+    ['sfx_glyph', 'Efecto · elegir jeroglífico / muro'],
+    ['sfx_wall_tap', 'Efecto · marcar una ficha del muro'],
+    ['sfx_wall_found', 'Efecto · grupo encontrado'],
+    ['sfx_wall_complete', 'Efecto · muro completado (todos los grupos encontrados)'],
+    ['sfx_wall_strike', 'Efecto · fallo en el muro'],
+    ['sfx_wall_lost', 'Efecto · muro perdido (se acaban las 3 vidas)'],
+  ];
+  const IMAGE_SLOTS = [
+    ['tex_background', 'Textura · fondo general'],
+    ['tex_card', 'Textura · casillas de pista'],
+    ['tex_wall_tile', 'Textura · fichas del muro'],
+    ['tex_logo', 'Imagen · logo (sala de espera y pantalla en blanco)'],
+  ].concat(GLYPHS.map(function (g, i) { return ['glyph_' + (i + 1), 'Jeroglífico ' + (i + 1) + ' · ' + g.name]; }));
+  const ALL_SLOTS = AUDIO_SLOTS.concat(IMAGE_SLOTS).map(function (s) { return s[0]; });
+
+  const DEFAULT_SETTINGS = {
+    scoring1: [5, 3, 2, 1],   // puntos según nº de pistas vistas (ronda 1)
+    scoring2: [5, 3, 2],      // idem ronda 2
+    steal: 1,                 // puntos por robar al rival
+    connSeconds: 40,          // tiempo para adivinar la conexión (rondas 1 y 2)
+    wallSeconds: 150,         // solo ronda 3
+    wallFree: 2,              // grupos que se pueden buscar sin límite de fallos
+    wallLives: 3,             // fallos permitidos después
+    wallGroupPts: 1,
+    wallConnPts: 1,
+    wallBonus: 2,
+    vowelsSeconds: 90,
+    vowelsPts: 1,
+    vowelsPenalty: 1,
+  };
+
+  function rules(round, s) {
+    s = s || DEFAULT_SETTINGS;
+    var sc1 = s.scoring1.join(' · '), sc2 = s.scoring2.join(' · ');
+    if (round === 1) return 'Cada equipo elige un jeroglífico. Las pistas aparecen una a una: cuantas menos necesites, más puntos (' + sc1 + '). Tenéis ' + s.connSeconds + ' segundos. Si falla, el rival puede robar por ' + s.steal + '.';
+    if (round === 2) return 'Se muestran las primeras pistas de una secuencia y hay que adivinar la siguiente. Puntos según pistas vistas (' + sc2 + '). Tenéis ' + s.connSeconds + ' segundos. El rival puede robar por ' + s.steal + '.';
+    if (round === 3) return 'Dieciséis pistas, cuatro grupos de cuatro. Tenéis ' + Math.floor(s.wallSeconds / 60) + ':' + String(s.wallSeconds % 60).padStart(2, '0') + '. ' + s.wallGroupPts + ' punto por grupo y ' + s.wallConnPts + ' por cada conexión explicada. Bonus de ' + s.wallBonus + ' si resolvéis el muro entero. Tras ' + s.wallFree + ' grupos, solo ' + s.wallLives + ' fallos.';
+    if (round === 4) return 'Pistas sin vocales y con las letras mal separadas. Pulsad y responded: +' + s.vowelsPts + ' por acierto, −' + s.vowelsPenalty + ' por fallo.';
+    if (round === 5) return 'Empate a puntos: una última pista de vocales perdidas, sin categoría. Solo pulsan los capitanes. Quien acierte gana; si falla, gana el rival.';
+    return '';
+  }
+  const ROUND_NAMES = { 1: 'Conexiones', 2: 'Secuencias', 3: 'El muro', 4: 'Vocales perdidas', 5: 'Desempate' };
+
+  // Quita vocales, elimina espacios y reagrupa las letras en trozos de 2-4 (determinista).
+  function vowelless(ans) {
+    var up = Array.from(String(ans || '').toUpperCase());
+    var letters = up.filter(function (ch) {
+      return /[\p{L}\p{N}]/u.test(ch) && !/[AEIOUÁÉÍÓÚÜÀÈÌÒÙÂÊÎÔÛÄËÏÖ]/.test(ch);
+    });
+    var h = 7;
+    up.forEach(function (ch) { h = (h * 31 + ch.codePointAt(0)) >>> 0; });
+    var out = [], i = 0;
+    while (i < letters.length) {
+      h = (Math.imul(h, 1103515245) + 12345) >>> 0;
+      var n = 2 + ((h >>> 16) % 3);
+      if (letters.length - i - n === 1) n++;
+      out.push(letters.slice(i, i + n).join(''));
+      i += n;
+    }
+    return out.join(' ');
+  }
+
+  function str(x, max) { return String(x == null ? '' : x).slice(0, max || 300); }
+  function numArr(a, def) {
+    if (!Array.isArray(a)) return def.slice();
+    var r = a.map(Number).filter(function (n) { return isFinite(n); }).slice(0, 8);
+    return r.length ? r : def.slice();
+  }
+
+  // Una pista puede ser texto, imagen o sonido: {t:'txt'|'img'|'aud', text, src}
+  var MEDIA_RE = /^\/media\/[a-f0-9]{12}\.(png|jpe?g|webp|gif|mp3|ogg|wav|m4a|aac)$/i;
+  function clue(c, allowAud) {
+    if (c == null) return null;
+    if (typeof c === 'string') c = { t: 'txt', text: c };
+    var t = c.t === 'img' ? 'img' : c.t === 'aud' && allowAud !== false ? 'aud' : 'txt';
+    var o = { t: t, text: str(c.text, 200), src: '' };
+    if (t !== 'txt') { o.src = MEDIA_RE.test(c.src || '') ? c.src : ''; if (!o.src) return null; }
+    else if (o.text.trim() === '') return null;
+    return o;
+  }
+  function clueList(a, max) {
+    return (Array.isArray(a) ? a : []).map(function (c) { return clue(c); }).filter(Boolean).slice(0, max);
+  }
+  var EMPTY_ANS = null;
+
+  function normalizePack(p) {
+    p = p || {};
+    var s = Object.assign({}, DEFAULT_SETTINGS, p.settings || {});
+    Object.keys(DEFAULT_SETTINGS).forEach(function (k) {
+      if (Array.isArray(DEFAULT_SETTINGS[k])) s[k] = numArr(s[k], DEFAULT_SETTINGS[k]);
+      else { s[k] = Number(s[k]); if (!isFinite(s[k])) s[k] = DEFAULT_SETTINGS[k]; }
+    });
+    ['connSeconds', 'wallSeconds', 'vowelsSeconds'].forEach(function (k) { s[k] = Math.max(5, Math.min(3600, Math.round(s[k]))); });
+
+    function six(list, mk) { list = (Array.isArray(list) ? list : []).slice(0, 6).map(mk); while (list.length < 6) list.push(mk({})); return list; }
+    var r1 = six(p.r1, function (q) { q = q || {}; return { connection: str(q.connection), clues: clueList(q.clues, 4), note: str(q.note) }; });
+    var r2 = six(p.r2, function (q) { q = q || {}; return { connection: str(q.connection), clues: clueList(q.clues, 3), answer: clue(q.answer, false), note: str(q.note) }; });
+    var r3 = (Array.isArray(p.r3) ? p.r3 : []).slice(0, 2);
+    while (r3.length < 2) r3.push({});
+    r3 = r3.map(function (w) {
+      return {
+        groups: [0, 1, 2, 3].map(function (i) {
+          var g = (w && w.groups && w.groups[i]) || {};
+          return { connection: str(g.connection), items: [0, 1, 2, 3].map(function (j) { return str((g.items || [])[j], 60); }) };
+        }),
+      };
+    });
+    return {
+      title: str(p.title || 'Concurso', 80),
+      settings: s, r1: r1, r2: r2, r3: r3,
+      r5: (p.r5 || []).slice(0, 5).map(function (it) { it = it || {}; return { answer: str(it.answer, 80), hint: str(it.hint, 80) }; }).filter(function (it) { return it.answer.trim() !== ''; }),
+      r4: (p.r4 || []).slice(0, 12).map(function (c) {
+        return {
+          category: str(c.category),
+          items: (c.items || []).slice(0, 8).map(function (it) { return { answer: str(it.answer, 80), hint: str(it.hint, 80) }; }).filter(function (it) { return it.answer.trim() !== ''; }),
+        };
+      }),
+    };
+  }
+  // ¿La pregunta/muro tiene contenido?
+  function filled(q) { return !!(q && q.clues && q.clues.length); }
+  function wallFilled(w) { return !!(w && w.groups.every(function (g) { return g.items.every(function (x) { return x.trim() !== ''; }); })); }
+
+  return { GLYPHS: GLYPHS, WALL_GLYPHS: WALL_GLYPHS, AUDIO_SLOTS: AUDIO_SLOTS, IMAGE_SLOTS: IMAGE_SLOTS, ALL_SLOTS: ALL_SLOTS, DEFAULT_SETTINGS: DEFAULT_SETTINGS, ROUND_NAMES: ROUND_NAMES, rules: rules, vowelless: vowelless, normalizePack: normalizePack, filled: filled, wallFilled: wallFilled };
+});
+
+</script>
+<script>
+/* Cliente común: conexión en tiempo real (SSE), API y reloj sincronizado. */
+window.OC = (function () {
+  var O = { off: 0 };
+  O.qs = Object.fromEntries(new URLSearchParams(location.search));
+
+  O.api = async function (path, opts) {
+    opts = opts || {};
+    var r = await fetch(path, {
+      method: opts.method || 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: opts.body === undefined ? undefined : JSON.stringify(opts.body),
+    });
+    var j = {};
+    try { j = await r.json(); } catch (e) { /* sin cuerpo */ }
+    if (!r.ok) throw new Error(j.error || ('Error ' + r.status));
+    return j;
+  };
+
+  O.connect = function (o) {
+    var es, wd, closed = false;
+    var url = '/api/stream?room=' + encodeURIComponent(o.room) + '&role=' + o.role +
+      (o.token ? '&token=' + encodeURIComponent(o.token) : '') +
+      (o.pid ? '&pid=' + encodeURIComponent(o.pid) : '');
+    function arm() { clearTimeout(wd); wd = setTimeout(function () { try { es.close(); } catch (e) {} open(); }, 40000); }
+    function open() {
+      if (closed) return;
+      es = new EventSource(url);
+      es.onopen = function () { o.onStatus && o.onStatus('ok'); };
+      es.onmessage = function (e) {
+        var st; try { st = JSON.parse(e.data); } catch (err) { return; }
+        O.off = st.now - Date.now();
+        arm(); o.onStatus && o.onStatus('ok'); o.onState(st);
+      };
+      es.onerror = function () { o.onStatus && o.onStatus(es.readyState === 2 ? 'closed' : 'retry'); };
+    }
+    open(); arm();
+    return { close: function () { closed = true; clearTimeout(wd); try { es.close(); } catch (e) {} } };
+  };
+
+  O.left = function (t) { return t.running ? Math.max(0, t.endsAt - (Date.now() + O.off)) : t.remaining; };
+  O.fmt = function (ms) { var s = Math.ceil(ms / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+  O.esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  return O;
+})();
+
+</script>
+<script>
+/* Renderizador de escenas: lo usan la pantalla pública, los mandos de jugador y la vista previa del control. */
+window.Render = (function () {
+  var G = OCC.GLYPHS, esc = OC.esc;
+
+  function applyTextures(a) {
+    var r = document.documentElement.style;
+    r.setProperty('--tex-bg', a.tex_background ? 'url(' + a.tex_background + ')' : 'none');
+    r.setProperty('--tex-card', a.tex_card ? 'url(' + a.tex_card + ')' : 'none');
+    r.setProperty('--tex-wall', a.tex_wall_tile ? 'url(' + a.tex_wall_tile + ')' : 'none');
+  }
+  // ¿El dispositivo sabe dibujar jeroglíficos? Si no, se usa un emoji de respaldo.
+  var hgOK = (function () {
+    try {
+      var c = document.createElement('canvas').getContext('2d');
+      c.font = '64px "Noto Sans Egyptian Hieroglyphs","Segoe UI Historic","Segoe UI Symbol","Apple Symbols",sans-serif';
+      return Math.abs(c.measureText('\u{13080}').width - c.measureText('\u{10FFFD}').width) > 0.5;
+    } catch (e) { return false; }
+  })();
+  function glyph(i, a) {
+    var u = a['glyph_' + (i + 1)];
+    return u ? '<img src="' + u + '" alt="">' : '<span class="hg">' + (hgOK ? G[i].ch : G[i].fb) + '</span>';
+  }
+  function clueBox(c) {   // contenido de una pista: texto, imagen o sonido
+    if (c.t === 'img') return '<img class="cimg" src="' + esc(c.src) + '" alt="">' + (c.text ? '<div class="ccap">' + esc(c.text) + '</div>' : '');
+    if (c.t === 'aud') return '<div class="caud">🔊</div>' + (c.text ? '<div class="ccap">' + esc(c.text) + '</div>' : '');
+    return esc(c.text);
+  }
+  function logo(a) { return a.tex_logo ? '<img class="logo" src="' + a.tex_logo + '" alt="">' : ''; }
+
+  function lobby(st) {
+    var col = function (t) {
+      var ps = st.players.filter(function (p) { return p.team === t; });
+      return '<div class="teamcol t' + t + '"><h3>' + esc(st.teams[t - 1].name) + '</h3>' +
+        (ps.map(function (p) { return '<span class="' + (p.online ? '' : 'off') + '">' + (p.captain ? '⭐ ' : '') + esc(p.name) + '</span>'; }).join('') || '<span class="hint">—</span>') + '</div>';
+    };
+    var spect = st.players.filter(function (p) { return !p.team; }).length;
+    return '<div class="scene">' + logo(st.assets) + '<div class="kicker">' + esc(st.title) + '</div>' +
+      '<div class="mid">Entra desde tu dispositivo con el código</div><div class="code">' + st.code + '</div>' +
+      '<div class="teamcols">' + col(1) + col(2) + '</div>' +
+      (spect ? '<div class="hint">+ ' + spect + ' espectador' + (spect > 1 ? 'es' : '') + '</div>' : '') + '</div>';
+  }
+  function intro(st) {
+    return '<div class="scene"><div class="kicker">Ronda ' + st.round + '</div><h1 class="big">' + esc(st.roundName) + '</h1><div class="mid">' + esc(st.rule) + '</div></div>';
+  }
+  function grid(st) {
+    var n = st.gridN[st.round] || 0, h = '';
+    for (var i = 0; i < Math.max(n, 0); i++) {
+      h += '<div class="glyph' + (st.used[st.round][i] ? ' used' : '') + '">' + glyph(i, st.assets) + '<small>' + esc(G[i].name) + '</small></div>';
+    }
+    return '<div class="scene"><div class="kicker">Ronda ' + st.round + ' · ' + esc(st.roundName) + '</div><div class="glyphs">' + (h || '<div class="mid">No hay preguntas en esta ronda</div>') + '</div></div>';
+  }
+  function question(st, prev) {
+    var q = st.q; if (!q) return '<div class="scene"></div>';
+    var boxes = '', total = q.total, seq = q.round === 2, fresh = prev && prev.qkey === q.round + ':' + q.idx ? prev.shown : 99;
+    for (var i = 0; i < total; i++) {
+      if (i < q.shown) boxes += '<div class="clue' + (q.clues[i].t !== 'txt' ? ' media' : '') + (i === q.shown - 1 && q.shown > fresh ? ' fresh' : '') + '">' + clueBox(q.clues[i]) + '</div>';
+      else boxes += '<div class="clue empty"><div>' + (i + 1) + '</div><small>' + (q.points[i] != null ? q.points[i] + ' pts' : '') + '</small></div>';
+    }
+    if (seq) boxes += '<div class="clue q4' + (q.answer ? (q.answer.t !== 'txt' ? ' media' : '') + ' fresh' : ' empty') + '">' + (q.answer ? clueBox(q.answer) : '?') + '</div>';
+    return '<div class="scene"><div class="qhead"><span class="gl">' + glyph(q.glyph, st.assets) + '</span>' + esc(OCC.ROUND_NAMES[q.round]) + '</div>' +
+      '<div class="clues">' + boxes + '</div><div class="conn">' + (q.connection ? esc(q.connection) : '') + '</div></div>';
+  }
+  function wallpick(st) {
+    var used = st.used[3] || {};
+    var h = OCC.WALL_GLYPHS.map(function (gi, k) {
+      return '<div class="glyph pick' + (used[k] ? ' used' : '') + '">' + glyph(gi, st.assets) + '<small>' + esc(G[gi].name) + '</small></div>';
+    }).join('');
+    return '<div class="scene"><div class="kicker">Ronda 3 · El muro</div><div class="glyphs two">' + h + '</div></div>';
+  }
+  function wall(st, ctx) {
+    var w = st.wall; if (!w) return '<div class="scene"><div class="mid">Esperando el muro…</div></div>';
+    var rows = '', can = ctx.canTap && w.status === 'playing' && st.timer.running;
+    var fl = ctx.prevFlash !== undefined && ctx.prevFlash < w.flash.n ? w.flash : null;
+    w.found.forEach(function (f) {
+      rows += '<div class="wrow found c' + f.pos + (f.forced ? ' forced' : '') + '"><div class="cap">' + (f.connection ? esc(f.connection) : '&nbsp;') + '</div><div class="items">' +
+        f.texts.map(function (t) { return '<div class="tile' + (fl && fl.kind === 'ok' ? ' ok' : '') + '">' + esc(t) + '</div>'; }).join('') + '</div></div>';
+    });
+    for (var r = 0; r < 4 - w.found.length; r++) {
+      rows += '<div class="wrow">';
+      for (var c = 0; c < 4; c++) {
+        var t = w.tiles[r * 4 + c]; if (!t) continue;
+        var sel = w.selected.indexOf(t.id) >= 0, bad = fl && fl.kind === 'bad' && fl.ids.indexOf(t.id) >= 0;
+        rows += '<' + (can ? 'button' : 'div') + ' class="tile' + (sel ? ' sel' : '') + (bad ? ' bad' : '') + (t.text == null ? ' blank' : '') + '" data-tile="' + t.id + '">' + esc(t.text == null ? '·' : t.text) + '</' + (can ? 'button' : 'div') + '>';
+      }
+      rows += '</div>';
+    }
+    var lives = '';
+    if (w.found.length >= w.free || w.strikes) for (var i = 0; i < w.lives; i++) lives += i < w.strikes ? '✖' : '♥';
+    var msg = { hidden: 'El muro está oculto', ready: 'Preparados…', playing: '', done: 'Fin del muro' }[w.status];
+    var tn = esc(st.teams[w.team - 1].name);
+    return '<div class="wallwrap"><div class="wallhead"><span class="t' + w.team + 'c">' + tn + '</span><span class="hint">' + msg + '</span><span class="lives">' + lives + '</span></div><div class="wall">' + rows + '</div></div>';
+  }
+  function vowels(st) {
+    var v = st.vow; if (!v) return '<div class="scene"><div class="kicker">Ronda 4</div><h1 class="big">Vocales perdidas</h1></div>';
+    var mid = '';
+    if (v.item) {
+      mid = '<div class="vbig' + (v.item.answer ? ' small' : '') + '">' + esc(v.item.display) + '</div>' +
+        (v.item.hint ? '<div class="vhint">' + esc(v.item.hint) + '</div>' : '') +
+        (v.item.answer ? '<div class="vans">' + esc(v.item.answer) + '</div>' : '');
+    }
+    return '<div class="scene vscene"><div class="vcat">' + esc(v.name) + '</div><div class="vmid">' + mid + '</div></div>';
+  }
+  function tiebreak(st) {
+    var t = st.tie;
+    if (!t || !t.item) return '<div class="scene"><div class="kicker">Ronda 5</div><h1 class="big">Desempate</h1><div class="mid">' + esc(st.rule) + '</div></div>';
+    var it = t.item;
+    return '<div class="scene vscene"><div class="vcat">Desempate</div><div class="vmid"><div class="vbig' + (it.answer ? ' small' : '') + '">' + esc(it.display) + '</div>' +
+      (it.hint ? '<div class="vhint">' + esc(it.hint) + '</div>' : '') + (it.answer ? '<div class="vans">' + esc(it.answer) + '</div>' : '') +
+      (t.winner ? '<div class="vwin t' + t.winner + 'c">🏆 Gana ' + esc(st.teams[t.winner - 1].name) + '</div>' : '') + '</div></div>';
+  }
+  function scores(st) {
+    var a = st.teams[0], b = st.teams[1], w = a.score === b.score ? 0 : a.score > b.score ? 1 : 2;
+    if (!w && st.tie && st.tie.winner) w = st.tie.winner;   // empate resuelto en el desempate
+    return '<div class="scene"><div class="kicker">' + esc(st.title) + (st.tie && st.tie.winner && a.score === b.score ? ' · ganador por desempate' : '') + '</div><div class="final">' +
+      '<div class="' + (w === 1 ? 'win' : '') + '"><b class="t1c">' + a.score + '</b><span class="nm">' + esc(a.name) + '</span></div>' +
+      '<div class="' + (w === 2 ? 'win' : '') + '"><b class="t2c">' + b.score + '</b><span class="nm">' + esc(b.name) + '</span></div></div></div>';
+  }
+  function bar(st) {
+    var showClock = st.scene === 'wall' || st.scene === 'question';
+    var t1 = st.teams[0], t2 = st.teams[1];
+    return '<div class="score"><div class="team t1' + (st.turn === 1 ? ' turn' : '') + '"><b>' + t1.score + '</b><span class="nm">' + esc(t1.name) + '</span></div>' +
+      (showClock ? '<div class="clock" data-clock>0:00</div>' : '') +
+      '<div class="team r t2' + (st.turn === 2 ? ' turn' : '') + '"><span class="nm">' + esc(t2.name) + '</span><b>' + t2.score + '</b></div></div>';
+  }
+  function buzz(st) {
+    var h = '';
+    if (st.buzz.first) h += '<div class="buzzban t' + st.buzz.first.team + '">🔔 ' + esc(st.teams[st.buzz.first.team - 1].name) + (st.buzz.first.pid !== 'host' ? ' · ' + esc(st.buzz.first.name) : '') + '</div>';
+    else if (st.buzz.open) h += '<div class="buzzdot">● pulsadores abiertos' + (st.buzz.allow.length === 1 ? ' (' + esc(st.teams[st.buzz.allow[0] - 1].name) + ')' : '') + '</div>';
+    return h;
+  }
+
+  function render(root, st, ctx) {
+    ctx = ctx || {};
+    var key = JSON.stringify(st, function (k, v) { return k === 'now' || k === 'ver' ? undefined : v; }) + '|' + (ctx.canTap ? 1 : 0);
+    if (root._key !== key) {
+      root._key = key; root._ctx = ctx;
+      var prev = root._prev || {};
+      var c2 = { canTap: ctx.canTap, prevFlash: prev.flash };
+      var inner;
+      switch (st.scene) {
+        case 'lobby': inner = lobby(st); break;
+        case 'intro': inner = intro(st); break;
+        case 'grid': inner = grid(st); break;
+        case 'question': inner = question(st, prev); break;
+        case 'wallpick': inner = wallpick(st); break;
+        case 'wall': inner = wall(st, c2); break;
+        case 'vowels': inner = vowels(st); break;
+        case 'tiebreak': inner = tiebreak(st); break;
+        case 'scores': inner = scores(st); break;
+        default: inner = '<div class="scene">' + logo(st.assets) + '</div>';
+      }
+      root.innerHTML = '<div class="stage-wrap"><div class="stage">' + inner + (st.scene === 'scores' || st.scene === 'blank' || st.scene === 'vowels' ? '' : bar(st)) + buzz(st) + '</div></div>';
+      root._prev = { qkey: st.q ? st.q.round + ':' + st.q.idx : '', shown: st.q ? st.q.shown : 0, flash: st.wall ? st.wall.flash.n : undefined };
+      if (!root._bound) {
+        root._bound = true;
+        root.addEventListener('click', function (e) {
+          var t = e.target.closest('[data-tile]');
+          if (t && root._ctx && root._ctx.canTap && root._ctx.onTap) root._ctx.onTap(+t.dataset.tile);
+        });
+      }
+    }
+    root._ctx = ctx; root._st = st;
+  }
+
+  // Reloj: se actualiza a 10 fps sin volver a pintar todo
+  setInterval(function () {
+    document.querySelectorAll('[data-clock]').forEach(function (el) {
+      var root = el.closest('[data-render]'); if (!root || !root._st) return;
+      var t = root._st.timer, ms = OC.left(t);
+      el.textContent = OC.fmt(ms);
+      el.classList.toggle('run', t.running);
+      el.classList.toggle('low', ms <= 10000 && ms > 0 && t.running);
+    });
+  }, 100);
+
+  return { render: render, applyTextures: applyTextures, hgChar: function (i) { return hgOK ? G[i].ch : G[i].fb; } };
+})();
+
+</script>
+<script>
+/* Editor de contenido: preguntas de las 4 rondas, reglas de puntuación, importar/exportar JSON. */
+window.Editor = (function () {
+  var esc = OC.esc, G = OCC.GLYPHS;
+  var root, P, tab = 'general', onSave, onClose, upload;
+  var HG = function (i) { return '<span class="hg">' + Render.hgChar(i) + '</span>'; };
+
+  function get(path) { return path.split('.').reduce(function (o, k) { return o == null ? o : o[k]; }, P); }
+  function set(path, val) {
+    var ks = path.split('.'), o = P;
+    for (var i = 0; i < ks.length - 1; i++) o = o[ks[i]];
+    o[ks[ks.length - 1]] = val;
+  }
+  function inp(path, label, opts) {
+    opts = opts || {};
+    var v = get(path);
+    return '<div' + (opts.cls ? ' class="' + opts.cls + '"' : '') + '>' + (label ? '<label>' + label + '</label>' : '') + '<input data-p="' + path + '"' + (opts.num ? ' data-t="num" type="number"' : opts.arr ? ' data-t="arr"' : '') + ' value="' + esc(opts.arr ? (v || []).join(', ') : v) + '"' + (opts.ph ? ' placeholder="' + esc(opts.ph) + '"' : '') + '></div>';
+  }
+  function lines(path, label, rows) {
+    var v = get(path) || [];
+    return '<label>' + label + '</label><textarea data-p="' + path + '" data-t="lines" rows="' + (rows || 4) + '">' + esc(v.join('\n')) + '</textarea>';
+  }
+  function tools(list, i, extra) {
+    return '<span class="row"><button class="btn sm ghost" data-e="up" data-l="' + list + '" data-i="' + i + '">↑</button><button class="btn sm ghost" data-e="down" data-l="' + list + '" data-i="' + i + '">↓</button><button class="btn sm bad" data-e="del" data-l="' + list + '" data-i="' + i + '">Borrar</button></span>';
+  }
+
+  function slotTools(list, i) {
+    return '<span class="row"><button class="btn sm ghost" data-e="up" data-l="' + list + '" data-i="' + i + '">↑</button><button class="btn sm ghost" data-e="down" data-l="' + list + '" data-i="' + i + '">↓</button><button class="btn sm bad" data-e="clear" data-l="' + list + '" data-i="' + i + '">Vaciar</button></span>';
+  }
+  // Una pista: texto, imagen o sonido
+  function clueRow(path, canDel, allowAud) {
+    var c = get(path) || { t: 'txt', text: '', src: '' }, o = function (v, l) { return '<option value="' + v + '"' + (c.t === v ? ' selected' : '') + '>' + l + '</option>'; };
+    var body;
+    if (c.t === 'txt') body = '<input class="grow" data-p="' + path + '.text" value="' + esc(c.text) + '" placeholder="Texto de la pista">';
+    else {
+      var prev = c.src ? (c.t === 'img' ? '<img src="' + esc(c.src) + '" style="height:42px;border-radius:4px">' : '<audio controls preload="none" src="' + esc(c.src) + '" style="height:32px;width:180px"></audio>') : '<span class="muted">sin archivo</span>';
+      body = prev + '<label class="btn sm alt" style="margin:0;color:var(--ink)">' + (c.src ? 'Cambiar' : 'Subir') + (c.t === 'img' ? ' imagen' : ' sonido') + '<input type="file" hidden accept="' + (c.t === 'img' ? 'image/*' : 'audio/*') + '" data-cup="' + path + '"></label>' +
+        '<input class="grow" data-p="' + path + '.text" value="' + esc(c.text) + '" placeholder="Texto bajo la pista (opcional)">';
+    }
+    return '<div class="row crow" style="margin:4px 0"><select data-ct="' + path + '" style="width:auto">' + o('txt', 'Texto') + o('img', 'Imagen') + (allowAud ? o('aud', 'Sonido') : '') + '</select>' + body +
+      (canDel ? '<button class="btn sm ghost" data-e="cdel" data-l="' + path + '">✕</button>' : '') + '</div>';
+  }
+  function clueList(path, max) {
+    var list = get(path) || [], h = '<label>Pistas (texto, imagen o sonido · máx. ' + max + ')</label>';
+    list.forEach(function (c, i) { h += clueRow(path + '.' + i, true, true); });
+    if (list.length < max) h += '<button class="btn sm alt" data-e="cadd" data-l="' + path + '">+ Añadir pista</button>';
+    return h;
+  }
+
+  function tabGeneral() {
+    var s = 'settings.';
+    return '<div class="ecard"><h4>Concurso</h4>' + inp('title', 'Título (se ve en la sala de espera y el marcador)') + '</div>' +
+      '<div class="ecard"><h4>Puntuación y tiempos</h4><p class="muted">Valores por defecto según lo que recuerdo de las reglas del programa; ajústalos a vuestra versión.</p><div class="g4">' +
+      inp(s + 'scoring1', 'R1: puntos según pistas vistas', { arr: 1, ph: '5, 3, 2, 1' }) +
+      inp(s + 'scoring2', 'R2: puntos según pistas vistas', { arr: 1, ph: '5, 3, 2' }) +
+      inp(s + 'steal', 'Puntos por robo', { num: 1 }) +
+      inp(s + 'connSeconds', 'R1 y R2: segundos para adivinar la conexión', { num: 1 }) +
+      inp(s + 'wallSeconds', 'R3 Muro: segundos', { num: 1 }) +
+      inp(s + 'wallFree', 'Muro: grupos sin límite de fallos', { num: 1 }) +
+      inp(s + 'wallLives', 'Muro: fallos permitidos después', { num: 1 }) +
+      inp(s + 'wallGroupPts', 'Muro: puntos por grupo', { num: 1 }) +
+      inp(s + 'wallConnPts', 'Muro: puntos por conexión explicada', { num: 1 }) +
+      inp(s + 'wallBonus', 'Muro: bonus por resolverlo entero', { num: 1 }) +
+      inp(s + 'vowelsSeconds', 'Vocales: segundos (el reloj no se ve en pantalla)', { num: 1 }) +
+      inp(s + 'vowelsPts', 'Vocales: puntos por acierto', { num: 1 }) +
+      inp(s + 'vowelsPenalty', 'Vocales: puntos que resta un fallo', { num: 1 }) +
+      '</div></div>';
+  }
+  function tabR(n) {
+    var key = 'r' + n, list = P[key];
+    var h = '<p class="muted">Seis huecos, uno por jeroglífico (los huecos vacíos no se pueden elegir en el juego). ' + (n === 1 ? 'Normalmente 4 pistas por pregunta.' : 'Normalmente 3 pistas; el cuarto elemento es lo que hay que adivinar.') + ' Cada pista puede ser texto, una imagen o un sonido.</p>';
+    list.forEach(function (q, i) {
+      h += '<div class="ecard"><h4><span>' + HG(i) + ' ' + esc(G[i].name) + '</span>' + slotTools(key, i) + '</h4>' + inp(key + '.' + i + '.connection', 'Conexión (la respuesta)') + clueList(key + '.' + i + '.clues', n === 1 ? 4 : 3) +
+        (n === 2 ? '<label>Cuarto elemento (lo que hay que adivinar)</label>' + clueRow(key + '.' + i + '.answer', false, false) : '') + inp(key + '.' + i + '.note', 'Nota para ti (opcional, solo la ves en el control)') + '</div>';
+    });
+    return h;
+  }
+  function tabR3() {
+    var h = '<p class="muted">Dos muros de 4 grupos × 4 fichas: el del león (izquierda) y el del agua (derecha). El juego mezcla las 16 fichas al empezar.</p>';
+    P.r3.forEach(function (w, i) {
+      var gi = OCC.WALL_GLYPHS[i];
+      h += '<div class="ecard"><h4><span>' + HG(gi) + ' ' + esc(G[gi].name) + ' · Muro ' + (i + 1) + '</span><button class="btn sm bad" data-e="clear" data-l="r3" data-i="' + i + '">Vaciar</button></h4>';
+      w.groups.forEach(function (g, j) {
+        h += '<div style="margin:8px 0;padding:8px;border-left:4px solid ' + ['#e8c547', '#5fbf7f', '#4aa3e8', '#b36ae0'][j] + '">' + inp('r3.' + i + '.groups.' + j + '.connection', 'Grupo ' + (j + 1) + ' · conexión') + '<div class="g4" style="margin-top:6px">' + [0, 1, 2, 3].map(function (k) { return inp('r3.' + i + '.groups.' + j + '.items.' + k, '', { ph: 'Ficha ' + (k + 1) }); }).join('') + '</div></div>';
+      });
+      h += '</div>';
+    });
+    return h;
+  }
+  function tabR4() {
+    var h = '<p class="muted">Escribe las respuestas normales, una por línea (opcional: <code>respuesta | pista</code>). El sistema quita las vocales y reagrupa las letras solo.</p>';
+    P.r4.forEach(function (c, i) {
+      var txt = c.items.map(function (it) { return it.answer + (it.hint ? ' | ' + it.hint : ''); }).join('\n');
+      h += '<div class="ecard"><h4><span>Categoría ' + (i + 1) + '</span>' + tools('r4', i) + '</h4>' + inp('r4.' + i + '.category', 'Categoría') +
+        '<label>Respuestas</label><textarea data-v4="' + i + '" rows="5">' + esc(txt) + '</textarea>' +
+        '<div class="muted" style="margin-top:4px">Vista previa: ' + c.items.map(function (it) { return '<code>' + esc(OCC.vowelless(it.answer)) + '</code>'; }).join(' · ') + '</div></div>';
+    });
+    if (P.r4.length < 12) h += '<button class="btn alt" data-e="add" data-l="r4">+ Añadir categoría</button>';
+    return h;
+  }
+  function tabR5() {
+    var txt = P.r5.map(function (it) { return it.answer + (it.hint ? ' | ' + it.hint : ''); }).join('\n');
+    return '<p class="muted">Pistas del <b>desempate</b> (vocales perdidas, sin categoría). Una por línea, máx. 5, por si quieres tener varias de reserva: <code>respuesta | pista</code> (la pista es opcional). El presentador elige cuál jugar.</p>' +
+      '<textarea data-v5="1" rows="6">' + esc(txt) + '</textarea>' +
+      '<div class="muted" style="margin-top:4px">Vista previa: ' + P.r5.map(function (it) { return '<code>' + esc(OCC.vowelless(it.answer)) + '</code>'; }).join(' · ') + '</div>';
+  }
+  function tabJson() {
+    return '<p class="muted">Copia de seguridad o edición masiva. Puedes guardar este JSON en tu ordenador y pegarlo en otra sala.</p><textarea id="jsonbox" rows="16" style="font-family:ui-monospace,monospace;font-size:.8rem">' + esc(JSON.stringify(P, null, 2)) + '</textarea>' +
+      '<div class="row" style="margin-top:8px"><button class="btn alt" data-e="applyjson">Aplicar JSON</button><button class="btn alt" data-e="download">Descargar .json</button><label class="btn alt" style="margin:0;color:var(--ink)">Cargar archivo<input type="file" hidden accept=".json,application/json" id="jfile"></label><button class="btn ghost" data-e="sample">Cargar contenido de ejemplo</button></div><div class="err" id="jerr"></div>';
+  }
+
+  function draw() {
+    var tabs = [['general', 'Reglas'], ['r1', 'R1 Conexiones'], ['r2', 'R2 Secuencias'], ['r3', 'R3 Muros (león / agua)'], ['r4', 'R4 Vocales'], ['r5', 'R5 Desempate'], ['json', 'Importar / exportar']];
+    var body = { general: tabGeneral, r1: function () { return tabR(1); }, r2: function () { return tabR(2); }, r3: tabR3, r4: tabR4, r5: tabR5, json: tabJson }[tab]();
+    root.innerHTML = '<h2 style="margin-top:0">Contenido del concurso</h2><div class="tabs">' + tabs.map(function (t) { return '<button class="btn sm ' + (tab === t[0] ? '' : 'alt') + '" data-e="tab" data-l="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div>' + body +
+      '<div class="row" style="margin-top:16px;position:sticky;bottom:0;background:var(--bg2);padding:10px 0"><button class="btn good" data-e="save">Guardar y publicar</button><button class="btn ghost" data-e="close">Cerrar sin guardar</button><span class="muted">Se puede guardar con la partida en marcha.</span><span class="err" id="eerr"></span></div>';
+  }
+
+  function blank(key) {
+    if (key === 'r1') return { connection: '', clues: [], note: '' };
+    if (key === 'r2') return { connection: '', clues: [], answer: { t: 'txt', text: '', src: '' }, note: '' };
+    if (key === 'r3') return { groups: [0, 1, 2, 3].map(function () { return { connection: '', items: ['', '', '', ''] }; }) };
+    return { category: '', items: [] };
+  }
+  function fixAnswers() { P.r2.forEach(function (q) { if (!q.answer) q.answer = { t: 'txt', text: '', src: '' }; }); }
+
+  function onInput(e) {
+    var t = e.target;
+    if (t.dataset.v5 != null) {
+      P.r5 = t.value.split('\n').map(function (l) { return l.trim(); }).filter(Boolean).slice(0, 5).map(function (l) { var p = l.split('|'); return { answer: p[0].trim(), hint: (p[1] || '').trim() }; });
+      return;
+    }
+    if (t.dataset.v4 != null) {
+      P.r4[+t.dataset.v4].items = t.value.split('\n').map(function (l) { return l.trim(); }).filter(Boolean).map(function (l) { var p = l.split('|'); return { answer: p[0].trim(), hint: (p[1] || '').trim() }; });
+      return;
+    }
+    var path = t.dataset.p; if (!path) return;
+    var k = t.dataset.t;
+    set(path, k === 'num' ? Number(t.value) : k === 'arr' ? t.value.split(',').map(Number).filter(function (n) { return isFinite(n); }) : k === 'lines' ? t.value.split('\n').map(function (l) { return l.trim(); }).filter(Boolean) : t.value);
+  }
+
+  async function onClick(e) {
+    var b = e.target.closest('[data-e]'); if (!b) return;
+    var a = b.dataset.e, l = b.dataset.l, i = +b.dataset.i;
+    if (a === 'tab') { tab = l; draw(); }
+    else if (a === 'add') { P[l].push(blank(l)); draw(); }
+    else if (a === 'clear') { if (confirm('¿Vaciar este hueco?')) { P[l][i] = blank(l); fixAnswers(); draw(); } }
+    else if (a === 'cadd') { get(l).push({ t: 'txt', text: '', src: '' }); draw(); }
+    else if (a === 'cdel') { var k = l.lastIndexOf('.'); get(l.slice(0, k)).splice(+l.slice(k + 1), 1); draw(); }
+    else if (a === 'del') { if (confirm('¿Borrar este elemento?')) { P[l].splice(i, 1); draw(); } }
+    else if (a === 'up' && i > 0) { var x = P[l]; x.splice(i - 1, 0, x.splice(i, 1)[0]); draw(); }
+    else if (a === 'down' && i < P[l].length - 1) { var y = P[l]; y.splice(i + 1, 0, y.splice(i, 1)[0]); draw(); }
+    else if (a === 'close') onClose && onClose();
+    else if (a === 'save') {
+      try { await onSave(OCC.normalizePack(P)); } catch (err) { document.getElementById('eerr').textContent = err.message; }
+    } else if (a === 'applyjson') {
+      try { P = OCC.normalizePack(JSON.parse(document.getElementById('jsonbox').value)); fixAnswers(); draw(); } catch (err) { document.getElementById('jerr').textContent = 'JSON no válido: ' + err.message; }
+    } else if (a === 'download') {
+      var blob = new Blob([JSON.stringify(P, null, 2)], { type: 'application/json' }), el = document.createElement('a');
+      el.href = URL.createObjectURL(blob); el.download = 'concurso.json'; el.click();
+    } else if (a === 'sample') {
+      try { P = OCC.normalizePack(await (await fetch('/sample-pack.json')).json()); fixAnswers(); draw(); } catch (err) { document.getElementById('jerr').textContent = err.message; }
+    }
+  }
+
+  return {
+    open: function (el, pack, save, close, uploadFn) {
+      root = el; P = JSON.parse(JSON.stringify(pack)); onSave = save; onClose = close; upload = uploadFn; tab = 'general'; fixAnswers();
+      if (!root._bound) {
+        root._bound = true;
+        root.addEventListener('input', onInput);
+        root.addEventListener('click', onClick);
+        root.addEventListener('change', async function (e) {
+          var t = e.target;
+          if (t.dataset && t.dataset.ct) { var c = get(t.dataset.ct); c.t = t.value; c.src = ''; draw(); return; }
+          if (t.dataset && t.dataset.cup && t.files[0]) {
+            var err = document.getElementById('eerr'); err.textContent = 'Subiendo ' + t.files[0].name + '…';
+            try { var url = await upload(t.files[0]); get(t.dataset.cup).src = url; draw(); }
+            catch (ex) { err.textContent = ex.message; }
+            return;
+          }
+          if (e.target.id === 'jfile' && e.target.files[0]) {
+            var r = new FileReader();
+            r.onload = function () { try { P = OCC.normalizePack(JSON.parse(r.result)); fixAnswers(); draw(); } catch (err) { document.getElementById('jerr').textContent = 'Archivo no válido: ' + err.message; } };
+            r.readAsText(e.target.files[0]);
+          }
+        });
+      }
+      draw();
+    },
+  };
+})();
+
+</script>
+<script>
+/* Panel de control del presentador. Todo avanza solo cuando tú lo ordenas. */
+(function () {
+  var $ = function (i) { return document.getElementById(i); }, esc = OC.esc, G = OCC.GLYPHS;
+  var room = (OC.qs.room || '').toUpperCase(), token = OC.qs.key;
+  if (token) { try { localStorage.setItem('oc_host_' + room, token); } catch (e) {} history.replaceState(null, '', '/host.html?room=' + room); }
+  else { try { token = localStorage.getItem('oc_host_' + room); } catch (e) {} }
+  if (!room || !token) { document.body.innerHTML = '<div class="page"><h1>Sin acceso</h1><p>Falta la clave de control de esta sala. Crea una partida desde <a href="/">la página de inicio</a> o abre el enlace de control completo.</p></div>'; return; }
+  $('rcode').textContent = room;
+
+  var st = null, pack = null, packVer = -1, pending = false, GC = ['#e8c547', '#5fbf7f', '#4aa3e8', '#b36ae0'];
+
+  /* ---------- Utilidades ---------- */
+  function toast(m) { var t = $('toast'); t.textContent = m; t.style.display = 'block'; clearTimeout(toast._t); toast._t = setTimeout(function () { t.style.display = 'none'; }, 3500); }
+  function act(type, d) {
+    return OC.api('/api/action', { body: Object.assign({ room: room, token: token, type: type }, d || {}) }).catch(function (e) { toast(e.message); });
+  }
+  function B(label, type, d, cls, extra) {
+    return '<button class="btn sm ' + (cls || 'alt') + '" data-a="' + type + '" data-d=\'' + esc(JSON.stringify(d || {})) + '\' ' + (extra || '') + '>' + label + '</button>';
+  }
+  function tn(t) { return esc(st.teams[t - 1].name); }
+  function loadPack() { return OC.api('/api/pack?room=' + room + '&token=' + encodeURIComponent(token), { method: 'GET' }).then(function (p) { pack = p; renderAll(); }).catch(function (e) { toast(e.message); }); }
+
+  /* ---------- Conexión ---------- */
+  OC.connect({
+    room: room, role: 'host', token: token,
+    onState: function (s) {
+      st = s;
+      if (s.packVer !== packVer) { packVer = s.packVer; loadPack(); }
+      renderAll();
+    },
+    onStatus: function (s) { $('conn').textContent = s === 'ok' ? 'conectado' : s === 'closed' ? 'sala no encontrada / clave incorrecta' : 'reconectando…'; $('conn').style.background = s === 'ok' ? '#1f6b46' : '#7a3030'; },
+  });
+
+  /* ---------- Render ---------- */
+  function renderAll() {
+    if (!st) return;
+    Render.applyTextures(st.assets);
+    Render.render($('prev'), st, { canTap: !!(st.wall && st.wall.status === 'playing' && st.timer.running), onTap: function (id) { act('wallTap', { tile: id }); } });
+    var ae = document.activeElement;
+    if (ae && ae.matches && ae.matches('input[type=text],input[type=number],input[type=range]') && $('main').contains(ae) && ae.dataset.keep) { pending = true; return; }
+    pending = false;
+    nav(); ctx(); scores(); timer(); buzz(); sound(); players();
+  }
+  document.addEventListener('focusout', function () { if (pending) setTimeout(renderAll, 50); });
+
+  function nav() {
+    var sc = st.scene, r = st.round, on = function (c) { return c ? ' on' : ''; };
+    $('nav').innerHTML =
+      B('Sala de espera', 'scene', { scene: 'lobby' }, 'alt' + on(sc === 'lobby')) +
+      [1, 2, 3, 4, 5].map(function (n) { return B('Intro R' + n, 'intro', { round: n }, 'alt' + on(sc === 'intro' && r === n)); }).join('') +
+      '<span class="muted">|</span>' +
+      B('R1 Conexiones', 'grid', { round: 1 }, 'alt' + on((sc === 'grid' || sc === 'question') && r === 1)) +
+      B('R2 Secuencias', 'grid', { round: 2 }, 'alt' + on((sc === 'grid' || sc === 'question') && r === 2)) +
+      B('R3 Muro', 'wallPick', {}, 'alt' + on(sc === 'wall' || sc === 'wallpick')) +
+      B('R4 Vocales', 'scene', { scene: 'vowels' }, 'alt' + on(sc === 'vowels')) +
+      B('R5 Desempate', 'scene', { scene: 'tiebreak' }, 'alt' + on(sc === 'tiebreak')) +
+      '<span class="muted">|</span>' +
+      B('Marcador final', 'scene', { scene: 'scores' }, 'alt' + on(sc === 'scores')) +
+      B('Pantalla en blanco', 'scene', { scene: 'blank' }, 'alt' + on(sc === 'blank'));
+  }
+
+  function ctx() {
+    var sc = st.scene, h = '', title = 'Escena';
+    if (!pack) { $('ctx').innerHTML = '<div class="muted">Cargando contenido…</div>'; return; }
+    if (sc === 'lobby' || sc === 'blank' || sc === 'scores') {
+      title = { lobby: 'Sala de espera', blank: 'Pantalla en blanco', scores: 'Marcador final' }[sc];
+      h = '<div class="muted">Todos los dispositivos ven la sala hasta que elijas una ronda en la barra superior. Nada avanza sin que lo ordenes.</div>';
+    } else if (sc === 'intro') {
+      title = 'Introducción · Ronda ' + st.round;
+      h = '<div class="muted">' + esc(st.rule) + '</div><div class="row" style="margin-top:10px">' + (st.round <= 2 ? B('Ir a los jeroglíficos →', 'grid', { round: st.round }, 'good') : st.round === 3 ? B('Elegir muro →', 'wallPick', {}, 'good') : st.round === 5 ? B('Ir al desempate →', 'scene', { scene: 'tiebreak' }, 'good') : B('Elegir categoría →', 'scene', { scene: 'vowels' }, 'good')) + '</div>';
+    } else if (sc === 'grid' && !(st.start && st.start[st.round === 2 ? 2 : 1])) {
+      h = starterPanel(); title = 'Ronda ' + st.round + ' · ¿Quién empieza?';
+    } else if (sc === 'grid' || sc === 'question' || ((sc === 'wall' || sc === 'vowels') && false)) {
+      h = questionPanel(); title = 'Ronda ' + st.round + ' · ' + OCC.ROUND_NAMES[st.round];
+    } else if (sc === 'wall' || sc === 'wallpick') { h = wallPanel(); title = 'Ronda 3 · El muro'; }
+    else if (sc === 'vowels') { h = vowelsPanel(); title = 'Ronda 4 · Vocales perdidas'; }
+    else if (sc === 'tiebreak') { h = tiePanel(); title = 'Ronda 5 · Desempate'; }
+    $('ctxTitle').textContent = title; $('ctx').innerHTML = h;
+  }
+
+  var HG = function (i) { return '<span class="hg">' + Render.hgChar(i) + '</span>'; };
+  function clueDesc(c) {
+    if (!c) return '<i>(vacío)</i>';
+    if (c.t === 'img') return '🖼 <img src="' + esc(c.src) + '" style="height:46px;vertical-align:middle;border-radius:4px"> ' + esc(c.text);
+    if (c.t === 'aud') return '🔊 <audio controls preload="none" src="' + esc(c.src) + '" style="height:28px;vertical-align:middle"></audio> ' + esc(c.text);
+    return esc(c.text);
+  }
+
+  function starterPanel() {   // pantalla previa a las rondas 1 y 2: decidir qué equipo empieza
+    var r = st.round === 2 ? 2 : 1;
+    return '<div class="muted" style="margin-bottom:10px">Elige qué equipo tiene el primer turno de la <b>Ronda ' + r + '</b>. Después de cada pregunta el turno pasa solo al otro equipo, y en estas rondas solo el equipo con el turno puede pulsar.</div>' +
+      '<div class="row" style="gap:12px">' + [1, 2].map(function (t) { return B('<span class="' + (t === 1 ? 't1c' : 't2c') + '">■</span> Empieza ' + tn(t), 'startTeam', { round: r, team: t }, 'good'); }).join('') + B('🎲 Sortear', 'startTeam', { round: r, random: true }, 'alt') + '</div>' +
+      '<div class="row" style="margin-top:12px">' + B('Mantener el turno actual (' + tn(st.turn) + ')', 'startTeam', { round: r, team: st.turn }, 'ghost') + '</div>';
+  }
+
+  function questionPanel() {
+    var r = st.round === 2 ? 2 : 1, list = r === 1 ? pack.r1 : pack.r2, cur = st.q && st.q.round === r ? st.q.idx : -1, h = '';
+    h += '<div class="row" style="margin-bottom:8px"><span class="muted">Empezó <b>' + tn(st.start[r] || 1) + '</b> · Turno ahora: <b>' + tn(st.turn) + '</b></span>' + B('Cambiar quién empieza', 'startTeam', { round: r, team: 0 }, 'ghost') + '</div>';
+    h += '<div class="row">' + list.map(function (q, i) {
+      var ok = OCC.filled(q);
+      return '<button class="qbtn' + (st.used[r][i] ? ' used' : '') + (i === cur ? ' cur' : '') + '" ' + (ok ? '' : 'disabled') + ' data-a="pick" data-d=\'' + esc(JSON.stringify({ round: r, idx: i })) + '\'>' + HG(i) + ' ' + esc(G[i].name) +
+        '<small>' + (ok ? esc(q.connection || '(sin título)') + (st.used[r][i] ? ' · hecha' : '') : 'vacía — añádela en «Contenido»') + '</small></button>';
+    }).join('') + '</div>';
+    if (st.scene === 'question' && st.q && st.q.round === r) {
+      var qd = list[st.q.idx]; if (!qd) return h;
+      var lines = qd.clues.map(function (c, i) {
+        var vis = i < st.q.shown;
+        return '<div class="ln' + (vis ? ' on' : '') + '">' + (i + 1) + '. ' + clueDesc(c) + (vis ? ' ✓' : '') +
+          (c.t === 'aud' && vis ? ' ' + B('▶ Sonar en pantalla', 'clueAudio', { op: 'play', i: i }) + B('■', 'clueAudio', { op: 'stop' }, 'ghost') : '') + '</div>';
+      }).join('');
+      h += '<div class="secret"><div class="muted">Solo tú ves esto:</div>' + lines + (r === 2 ? '<div class="ln' + (st.q.revealed ? ' on' : '') + '">? → ' + clueDesc(qd.answer) + '</div>' : '') + '<div class="ln"><b>Conexión:</b> ' + esc(qd.connection) + '</div>' + (qd.note ? '<div class="muted">Nota: ' + esc(qd.note) + '</div>' : '') + '</div>';
+      var total = st.q.total, pts = st.q.points[Math.min(Math.max(1, st.q.shown), st.q.points.length) - 1];
+      var started = st.q.shown > 0;
+      h += '<div class="row">' + B(st.timer.running ? '⏸ Pausar reloj' : (started ? '▶ Reanudar reloj' : '▶ Empezar (' + Math.round(st.timer.duration / 1000) + ' s): sale la 1.ª pista y se abren los pulsadores'), 'timer', { op: st.timer.running ? 'pause' : 'start' }, 'good') + '</div>';
+      h += '<div class="row" style="margin-top:8px">' + B('← Pista anterior', 'clue', { delta: -1 }, 'alt', st.q.shown <= 0 ? 'disabled' : '') + B('Siguiente pista (' + st.q.shown + '/' + total + ') →', 'clue', { delta: 1 }, 'good', st.q.shown >= total ? 'disabled' : '') + B(st.q.revealed ? 'Ocultar respuesta' : 'Revelar respuesta y conexión', st.q.revealed ? 'hideQ' : 'revealQ', {}, 'alt') + '</div>';
+      h += '<div class="muted" style="margin-top:10px">Puntuar (con ' + Math.max(1, st.q.shown) + ' pista' + (st.q.shown > 1 ? 's' : '') + ' vistas = ' + pts + ' pts):</div><div class="row">' +
+        [1, 2].map(function (t) { return B('✔ ' + tn(t) + ' +' + pts, 'award', { team: t }, 'good') + B('🕵 Roba ' + tn(t) + ' +' + pack.settings.steal, 'award', { team: t, kind: 'steal' }); }).join('') + '</div>';
+      h += '<div class="row" style="margin-top:10px">' + B('Turno: ' + tn(1), 'turn', { team: 1 }, st.turn === 1 ? 'on' : 'alt') + B('Turno: ' + tn(2), 'turn', { team: 2 }, st.turn === 2 ? 'on' : 'alt') +
+        '<span class="muted">Los pulsadores solo los abre el equipo con el turno</span>' + B('Volver a los jeroglíficos', 'grid', { round: r }, 'ghost') + '</div>';
+    } else {
+      h += '<div class="muted" style="margin-top:10px">Elige el jeroglífico que pida el equipo. Al elegirlo la pantalla muestra las casillas vacías; la 1.ª pista sale cuando arrancas el reloj. Si te equivocas, puedes desmarcar una pregunta como hecha:</div><div class="row">' +
+        list.map(function (q, i) { return st.used[r][i] ? B('↺ ' + HG(i), 'unuse', { round: r, idx: i }, 'ghost') : ''; }).join('') + '</div>';
+    }
+    return h;
+  }
+
+  // Selector de muro: siempre las dos opciones, león a la izquierda y agua a la derecha
+  function wallPicker(w) {
+    return '<div class="wallpick">' + OCC.WALL_GLYPHS.map(function (gi, k) {
+      var wd = pack.r3[k], ok = OCC.wallFilled(wd), act = w && w.idx === k;
+      return '<div class="wp' + (act ? ' cur' : '') + (st.used[3][k] ? ' used' : '') + '"><div class="wpg">' + HG(gi) + '</div><b>' + esc(G[gi].name) + ' · Muro ' + (k + 1) + '</b><div class="muted">' + (st.used[3][k] ? 'ya jugado · ' : '') + (ok ? esc(wd.groups.map(function (g) { return g.connection; }).join(' · ').slice(0, 70)) : 'incompleto: complétalo en «Contenido»') + '</div><div class="row" style="justify-content:center;margin-top:6px">' +
+        [1, 2].map(function (t) { return B('→ ' + tn(t), 'wallStart', { wall: k, team: t, control: (w && w.control) || 'team' }, act && w.team === t ? 'on' : 'alt', ok ? '' : 'disabled'); }).join('') + '</div></div>';
+    }).join('') + '</div>';
+  }
+
+  function wallPanel() {
+    var h = '', w = st.wall;
+    h += '<div class="muted" style="margin-bottom:6px">Elige el muro y qué equipo lo juega. Empieza oculto: tú decides cuándo mostrarlo y cuándo arrancar el reloj.</div>' + wallPicker(st.scene === 'wall' ? w : null);
+    if (st.scene !== 'wall' || !w) return h;
+    var wd = pack.r3[w.idx], unfound = 4 - w.found.length;
+    h += '<hr style="border:0;border-top:1px solid var(--line);margin:12px 0">';
+    h += '<div class="row"><span class="pill">Equipo: ' + tn(w.team) + '</span><span class="pill">Estado: ' + { hidden: 'oculto', ready: 'visible, parado', playing: 'en juego', done: 'terminado' }[w.status] + '</span><span class="pill">Fallos: ' + w.strikes + '/' + w.lives + '</span></div>';
+    h += '<div class="row" style="margin:10px 0">' + (w.status === 'hidden' ? B('👁 Mostrar muro', 'wallShow', {}, 'good') : w.status === 'ready' ? B('Ocultar', 'wallHide') : '') +
+      (w.status !== 'done' ? B(st.timer.running ? '⏸ Pausar reloj' : '▶ Empezar / reanudar reloj', 'timer', { op: st.timer.running ? 'pause' : 'start' }, 'good') : '') +
+      B('Quién toca las fichas: ' + (w.control === 'team' ? 'el capitán' : 'solo yo'), 'wallControl', { mode: w.control === 'team' ? 'host' : 'team' }) +
+      B('Quitar selección', 'wallClear') + (w.status !== 'done' ? B('Terminar muro', 'wallEnd', {}, 'bad') : '') + '</div>';
+    if (w.status === 'done' && unfound > 0) h += '<div class="row" style="margin-bottom:8px">' + B('Mostrar los ' + unfound + ' grupos que faltan (sin decir las conexiones)', 'wallShowGroups', {}, 'good') + '</div>';
+    h += '<div class="muted">Grupos (solo tú ves las soluciones). Fichas y conexión se muestran por separado:</div><table>';
+    for (var g = 0; g < 4; g++) {
+      var f = w.found.filter(function (x) { return x.g === g; })[0];
+      h += '<tr><td><span class="sw" style="background:' + (f ? GC[f.pos] : '#555') + '"></span><b>' + esc(wd.groups[g].connection) + '</b><br><span class="muted">' + wd.groups[g].items.map(esc).join(' · ') + '</span></td><td>' +
+        (f ? (f.forced ? 'fichas mostradas' : 'encontrado') : 'pendiente') + (w.shownConn[g] ? ' · conexión visible' : '') + '</td><td style="text-align:right">' +
+        (f ? '' : B('Mostrar fichas', 'wallShowGroup', { g: g }) + ' ') +
+        B('Mostrar conexión', 'wallReveal', { g: g }, 'alt', w.shownConn[g] ? 'disabled' : '') + ' ' +
+        B('+' + pack.settings.wallConnPts + ' conexión', 'wallConn', { g: g }, 'good', w.connPts[g] ? 'disabled' : '') + '</td></tr>';
+    }
+    h += '</table><div class="row" style="margin-top:10px">' + B('+' + w.bonusPts + ' bonus por completar el muro', 'wallBonus', {}, 'good', !w.bonusReady || w.bonusGiven ? 'disabled' : '') + B('Mostrar todo (grupos y conexiones)', 'wallRevealAll') + B('↺ Reiniciar este muro', 'wallStart', { wall: w.idx, team: w.team, control: w.control }, 'ghost') + '</div>';
+    return h;
+  }
+
+  function vowelsPanel() {
+    var v = st.vow, h = '', s = pack.settings;
+    h += '<div class="row">' + pack.r4.map(function (c, i) {
+      return '<button class="qbtn' + (v && v.cat === i ? ' cur' : '') + '" ' + (c.items.length ? '' : 'disabled') + ' data-a="vstart" data-d=\'' + esc(JSON.stringify({ cat: i })) + '\'>' + (i + 1) + '. ' + esc(c.category || '(sin título)') + '<small>' + c.items.length + ' pistas</small></button>';
+    }).join('') + (pack.r4.length ? '' : '<span class="muted">No hay categorías. Añádelas en «Contenido».</span>') + '</div>';
+    if (v && pack.r4[v.cat]) {
+      var c = pack.r4[v.cat], n = c.items.length;
+      h += '<div class="muted" style="margin-top:10px">En pantalla ahora: <b>' + { cat: 'solo la categoría', clue: 'categoría + pista ' + (v.idx + 1) + '/' + n, sol: 'categoría + pista ' + (v.idx + 1) + '/' + n + ' + solución' }[v.stage] + '</b>. Los jugadores no ven ni el reloj ni el marcador en esta ronda.</div>';
+      h += '<div class="secret">' + c.items.map(function (it, i) {
+        return '<div class="ln' + (v.stage !== 'cat' && i === v.idx ? ' on' : '') + '">' + (i + 1) + '. ' + esc(OCC.vowelless(it.answer)) + ' → <b>' + esc(it.answer) + '</b> ' + B('Ir a esta', 'vjump', { i: i }, 'ghost') + '</div>';
+      }).join('') + '</div>';
+      h += '<div class="row">' +
+        B(v.stage === 'cat' ? '② Mostrar la 1.ª pista' : v.stage === 'sol' ? '② Siguiente pista ya' : '② Pista en pantalla', 'vclue', {}, 'good', v.stage === 'clue' || (v.stage === 'sol' && v.idx + 1 >= n) ? 'disabled' : '') +
+        B('③ Revelar solución', 'vsol', {}, 'good', v.stage !== 'clue' ? 'disabled' : '') +
+        B('↶ Atrás', 'vback', {}, 'alt', v.stage === 'cat' ? 'disabled' : '') + '</div>';
+      h += '<div class="row" style="margin-top:8px">' + B(st.timer.running ? '⏸ Pausar reloj' : '▶ Iniciar reloj', 'timer', { op: st.timer.running ? 'pause' : 'start' }, 'alt') + '<span class="muted">(el reloj solo lo ves tú)</span></div>';
+      h += '<div class="muted" style="margin-top:10px">Puntos rápidos:</div><div class="row">' + [1, 2].map(function (t) { return B('+' + s.vowelsPts + ' ' + tn(t), 'score', { team: t, delta: s.vowelsPts, reason: 'Vocales', sound: 1 }, 'good') + B('−' + s.vowelsPenalty + ' ' + tn(t), 'score', { team: t, delta: -s.vowelsPenalty, reason: 'Vocales', sound: 1 }, 'bad'); }).join('') + '</div>';
+    } else h += '<div class="muted" style="margin-top:10px">Elige una categoría: en pantalla aparece solo su nombre. El reloj (' + Math.round(s.vowelsSeconds / 60 * 10) / 10 + ' min) arranca solo, y se abren los pulsadores, al mostrar la 1.ª pista de la primera categoría; al cambiar de categoría sigue corriendo.</div>';
+    return h;
+  }
+
+  function tiePanel() {
+    var t = st.tie, a = st.teams[0].score, b = st.teams[1].score, f = st.buzz.first, h = '';
+    h += '<div class="muted" style="margin-bottom:8px">' + (a === b ? '✔ Marcadores empatados (' + a + ' – ' + b + '): toca desempate.' : '⚠ Los marcadores <b>no</b> están empatados (' + a + ' – ' + b + ').') + ' Solo pulsan los capitanes. Un acierto da la victoria a ese equipo; un fallo se la da al rival.</div>';
+    h += '<div class="row">' + (pack.r5.length ? pack.r5.map(function (it, i) {
+      return '<button class="qbtn' + (t && t.idx === i ? ' cur' : '') + '" data-a="tieStart" data-d=\'' + esc(JSON.stringify({ idx: i })) + '\'>' + (i + 1) + '. ' + esc(OCC.vowelless(it.answer)) + '<small>' + esc(it.answer) + '</small></button>';
+    }).join('') : '<span class="muted">No hay pistas de desempate. Añádelas en «Contenido» → «R5 Desempate».</span>') + '</div>';
+    if (t) {
+      h += '<div class="muted" style="margin-top:10px">En pantalla ahora: <b>' + { intro: 'solo el título', clue: 'la pista (pulsadores para capitanes)', sol: 'la pista + solución + ganador' }[t.stage] + '</b></div>';
+      h += '<div class="row" style="margin-top:8px">' + B('② Mostrar pista y abrir pulsadores', 'tieClue', {}, 'good', t.stage !== 'intro' ? 'disabled' : '') + '</div>';
+      var ok = t.stage === 'clue' && f && f.pid !== undefined;
+      h += '<div class="row" style="margin-top:8px">' + (ok
+        ? B('✔ Acierto de ' + tn(f.team) + ' → gana ' + tn(f.team), 'tieJudge', { ok: true }, 'good') + B('✘ Fallo de ' + tn(f.team) + ' → gana ' + tn(3 - f.team), 'tieJudge', { ok: false }, 'bad')
+        : '<span class="muted">' + (t.stage === 'clue' ? 'Esperando a que pulse un capitán…' : t.stage === 'sol' ? '🏆 Gana ' + tn(t.winner) : '') + '</span>') +
+        (t.stage === 'sol' ? B('↶ Deshacer veredicto', 'tieBack', {}, 'alt') + B('Ver marcador final', 'scene', { scene: 'scores' }, 'good') : '') + '</div>';
+    }
+    return h;
+  }
+
+  function scores() {
+    $('scores').innerHTML = [1, 2].map(function (t) {
+      return '<div class="sc"><span class="' + (t === 1 ? 't1c' : 't2c') + '">■</span><input type="text" data-keep="1" data-team="' + t + '" value="' + esc(st.teams[t - 1].name) + '"><b>' + st.teams[t - 1].score + '</b>' + B('−1', 'score', { team: t, delta: -1 }) + B('+1', 'score', { team: t, delta: 1 }) + B('+5', 'score', { team: t, delta: 5 }) + '</div>';
+    }).join('') + '<div class="row">' + B('↶ Deshacer última puntuación', 'undo', {}, 'ghost', st.teams ? '' : '') + '</div>';
+    $('scores').querySelectorAll('input[data-team]').forEach(function (i) { i.onchange = function () { act('team', { team: +i.dataset.team, name: i.value }); }; });
+  }
+
+  function timer() {
+    var t = st.timer;
+    $('timer').innerHTML = '<div class="row"><span id="hclock">0:00</span>' + B(t.running ? '⏸ Pausa' : '▶ Iniciar', 'timer', { op: t.running ? 'pause' : 'start' }, 'good') + B('+10 s', 'timer', { op: 'add', ms: 10000 }) + B('−10 s', 'timer', { op: 'add', ms: -10000 }) + B('↺ Reiniciar', 'timer', { op: 'reset' }, 'ghost') + '</div>' +
+      '<div class="row" style="margin-top:8px"><span class="muted">Duración (s):</span><input type="number" min="1" max="3600" data-keep="1" id="tdur" value="' + Math.round(t.duration / 1000) + '" style="width:90px"><button class="btn sm alt" id="tdurGo">Aplicar</button></div>';
+    $('tdurGo').onclick = function () { act('timer', { op: 'reset', seconds: +$('tdur').value }); };
+  }
+  setInterval(function () { var c = $('hclock'); if (c && st) { var ms = OC.left(st.timer); c.textContent = OC.fmt(ms); c.style.color = st.timer.running ? (ms < 10000 ? '#ff6b6b' : 'var(--teal)') : 'var(--ink)'; } }, 100);
+
+  function buzz() {
+    var b = st.buzz, who = b.first ? '<div class="pill" style="font-size:1rem;background:' + (b.first.team === 1 ? 'var(--t1)' : 'var(--t2)') + ';color:#111">🔔 ' + tn(b.first.team) + (b.first.pid !== 'host' ? ' · ' + esc(b.first.name) : '') + '</div>' : '<span class="pill">' + (b.open ? 'abiertos' + (b.allow.length === 1 ? ' solo ' + tn(b.allow[0]) : '') : 'cerrados') + '</span>';
+    $('buzz').innerHTML = '<div class="row">' + who + '<span class="muted">' + (st.captainOnly ? '⭐ Ahora solo pulsan los capitanes' : 'Ahora puede pulsar cualquier jugador') + '</span></div><div class="row" style="margin-top:8px">' +
+      B((st.scene === 'question' && (st.round === 1 || st.round === 2)) ? 'Abrir (equipo en turno)' : 'Abrir (ambos)', 'buzz', { op: 'open', allow: [1, 2] }, 'good') + B('Abrir solo ' + tn(1), 'buzz', { op: 'open', allow: [1] }) + B('Abrir solo ' + tn(2), 'buzz', { op: 'open', allow: [2] }) + B('Cerrar', 'buzz', { op: 'close' }) + B('Reiniciar', 'buzz', { op: 'reset' }, 'ghost') +
+      '</div><div class="row" style="margin-top:8px"><span class="muted">Pulsar por ellos:</span>' + B(tn(1), 'buzz', { op: 'host', team: 1 }) + B(tn(2), 'buzz', { op: 'host', team: 2 }) + '</div>';
+  }
+
+  function sound() {
+    var fxs = [['buzz:1', '🔔 ' + tn(1)], ['buzz:2', '🔔 ' + tn(2)], ['correct', 'Acierto'], ['wrong', 'Fallo'], ['reveal', 'Revelar'], ['wallTap', 'Ficha muro'], ['wallFound', 'Grupo'], ['wallComplete', 'Muro completo'], ['wallStrike', 'Fallo muro'], ['wallLost', 'Muro perdido']];
+    $('sound').innerHTML = '<div class="row">' + B(st.audio.music ? '🎵 Música: sí' : '🔇 Música: no', 'audio', { music: !st.audio.music }, st.audio.music ? 'on' : 'alt') + B('⏹ Parar música del reloj' + (st.music && st.music.state === 'playing' ? ' (suena)' : st.music && st.music.state === 'paused' ? ' (en pausa)' : ''), 'music', { op: 'stop' }, st.music && st.music.state !== 'off' ? 'alt' : 'ghost') +
+      '<span class="muted">Volumen</span><input type="range" min="0" max="1" step="0.05" data-keep="1" id="vol" value="' + st.audio.volume + '" style="width:130px;padding:0"></div>' +
+      '<div class="row" style="margin-top:8px"><span class="muted">Lanzar efecto:</span>' + fxs.map(function (f) { var p = f[0].split(':'); return B(f[1], 'fx', p[1] ? { fx: p[0], team: +p[1] } : { fx: p[0] }, 'ghost'); }).join('') + '</div>' +
+      '<div class="muted" style="margin-top:6px">La música del reloj arranca con el reloj y suena hasta el final del archivo aunque se acabe el tiempo (se pausa si pausas el reloj; se corta con «Parar música», al reiniciar el reloj o al cambiar de escena). El sonido sale por la pantalla pública y por los mandos de los jugadores (cada dispositivo tiene que activar el sonido una vez: en la pantalla con el botón y en el móvil con cualquier toque).</div>';
+    $('vol').onchange = function () { act('audio', { volume: +$('vol').value }); };
+  }
+
+  function players() {
+    var ps = st.players;
+    var noCapt = [1, 2].filter(function (t) { return ps.some(function (p) { return p.team === t; }) && !ps.some(function (p) { return p.team === t && p.captain; }); });
+    var warn = noCapt.length ? '<div class="err" style="margin:0 0 6px">⚠ Sin capitán: ' + noCapt.map(tn).join(', ') + ' (en las rondas 1-3 nadie de ese equipo podrá pulsar; márcalo con «☆ Capitán»)</div>' : '';
+    $('players').innerHTML = ps.length ? warn + '<table>' + ps.map(function (p) {
+      return '<tr><td>' + (p.online ? '🟢' : '⚪') + ' ' + (p.captain ? '⭐ ' : '') + esc(p.name) + '</td><td>' + (p.team ? B(p.captain ? '⭐ Capitán' : '☆ Capitán', 'setCaptain', { pid: p.id, on: !p.captain }, p.captain ? 'on' : 'ghost') + ' ' : '') + [1, 2, 0].map(function (t) { return B(t ? tn(t) : 'Espectador', 'movePlayer', { pid: p.id, to: t }, p.team === t ? 'on' : 'ghost'); }).join(' ') + '</td><td>' + B('✕', 'kick', { pid: p.id }, 'ghost') + '</td></tr>';
+    }).join('') + '</table><div class="row" style="margin-top:8px">' + (ps.some(function (p) { return !p.online; }) ? B('Quitar desconectados', 'kickOffline', {}, 'ghost') : '') + '</div>' : '<div class="muted">Nadie se ha unido todavía. Comparte el enlace desde «🔗 Enlaces / QR».</div>';
+  }
+
+  /* ---------- Eventos ---------- */
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-a]');
+    if (b && !b.disabled) { var d = {}; try { d = JSON.parse(b.dataset.d || '{}'); } catch (x) {} act(b.dataset.a, d); }
+  });
+  $('bReset').onclick = function () { if (confirm('¿Poner marcadores a cero y volver a la sala de espera?')) act('reset'); };
+  document.addEventListener('keydown', function (e) {
+    if (/input|textarea|select/i.test(e.target.tagName) || e.ctrlKey || e.metaKey || e.altKey) return;
+    var open = document.querySelector('.modal.open');
+    if (e.key === 'Escape') { document.querySelectorAll('.modal').forEach(function (m) { m.classList.remove('open'); }); return; }
+    if (open || !st) return;
+    var k = e.key.toLowerCase();
+    var vowels = st.scene === 'vowels';
+    if (e.key === 'ArrowRight' && st.scene === 'tiebreak') { e.preventDefault(); act('tieClue'); }
+    else if (e.key === 'ArrowRight') { e.preventDefault(); if (vowels) { var v = st.vow; if (v) act(v.stage === 'clue' ? 'vsol' : 'vclue'); } else act('clue', { delta: 1 }); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); vowels ? act('vback') : act('clue', { delta: -1 }); }
+    else if (e.key === 'Enter') { vowels ? act('vsol') : act('revealQ'); }
+    else if (k === 't') act('timer', { op: st.timer.running ? 'pause' : 'start' });
+    else if (k === 'b') act('buzz', { op: st.buzz.open ? 'close' : 'open', allow: [1, 2] });
+    else if (k === 'r') act('buzz', { op: 'reset' });
+  });
+
+  async function uploadMedia(file) {
+    var ext = (file.name.split('.').pop() || '').toLowerCase();
+    var r = await fetch('/api/media?room=' + room + '&token=' + encodeURIComponent(token) + '&ext=' + ext, { method: 'POST', body: file });
+    var j = await r.json().catch(function () { return {}; });
+    if (!r.ok) throw new Error(j.error || 'Error ' + r.status);
+    return j.url;
+  }
+
+  /* ---------- Ventanas ---------- */
+  function openModal(id) { $(id).classList.add('open'); }
+  $('bEditor').onclick = function () {
+    if (!pack) return;
+    Editor.open($('editorIn'), pack, function (p) {
+      return OC.api('/api/pack?room=' + room + '&token=' + encodeURIComponent(token), { method: 'PUT', body: p }).then(function () { $('mEditor').classList.remove('open'); toast('Contenido guardado'); document.getElementById('toast').style.background = '#1f6b46'; setTimeout(function () { document.getElementById('toast').style.background = ''; }, 3600); });
+    }, function () { $('mEditor').classList.remove('open'); }, uploadMedia);
+    openModal('mEditor');
+  };
+  $('bLinks').onclick = function () {
+    var o = location.origin, scr = o + '/screen.html?room=' + room, ply = o + '/play.html?room=' + room, ctl = o + '/host.html?room=' + room + '&key=' + token;
+    var row = function (t, u, extra) { return '<label>' + t + '</label><div class="row links"><input class="grow" readonly value="' + esc(u) + '" onclick="this.select()"><button class="btn sm alt" data-copy="' + esc(u) + '">Copiar</button>' + (extra || '') + '</div>'; };
+    $('linksIn').innerHTML = '<h2 style="margin-top:0">Enlaces de la sala ' + room + '</h2>' +
+      '<p class="muted">Para que entren dispositivos de <b>fuera de tu wifi</b> este servidor tiene que estar accesible desde internet (mira el README: despliegue en la nube o túnel). Los enlaces de abajo usan la dirección con la que estás abierto ahora: <b>' + esc(o) + '</b>.</p>' +
+      row('Jugadores / mandos (pulsador y muro)', ply, '<a class="btn sm alt" target="_blank" href="' + ply + '">Abrir</a>') +
+      row('Pantalla pública (proyector / TV)', scr, '<a class="btn sm alt" target="_blank" href="' + scr + '">Abrir</a>') +
+      row('Control del presentador (con tu clave: no lo compartas)', ctl) +
+      '<div style="text-align:center;margin:16px 0"><div class="muted">QR para jugadores</div><img alt="QR" width="200" height="200" style="background:#fff;padding:8px;border-radius:8px" src="https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=' + encodeURIComponent(ply) + '" onerror="this.style.display=\'none\'"></div>' +
+      '<div class="row"><button class="btn alt" onclick="this.closest(\'.modal\').classList.remove(\'open\')">Cerrar</button></div>';
+    openModal('mLinks');
+  };
+  document.addEventListener('click', function (e) {
+    var c = e.target.closest('[data-copy]'); if (c) { navigator.clipboard && navigator.clipboard.writeText(c.dataset.copy); c.textContent = '¡Copiado!'; setTimeout(function () { c.textContent = 'Copiar'; }, 1500); }
+  });
+
+  /* Recursos: música y texturas */
+  $('bAssets').onclick = function () { renderAssets(); openModal('mAssets'); };
+  function renderAssets() {
+    var a = (st && st.assets) || {};
+    var slot = function (s, audio) {
+      var u = a[s[0]];
+      return '<tr><td>' + esc(s[1]) + '<br><span class="muted">' + s[0] + '</span></td><td>' + (u ? (audio ? '<audio controls preload="none" src="' + u + '" style="height:30px;width:200px"></audio>' : '<img src="' + u + '" style="height:36px;border-radius:4px;vertical-align:middle">') : '<span class="muted">sin archivo (sonido/estilo por defecto)</span>') + '</td><td style="text-align:right;white-space:nowrap"><label class="btn sm alt" style="display:inline-block;margin:0;color:var(--ink)">Subir<input type="file" hidden accept="' + (audio ? 'audio/*' : 'image/*') + '" data-slot="' + s[0] + '"></label> ' + (u ? '<button class="btn sm ghost" data-del="' + s[0] + '">Quitar</button>' : '') + '</td></tr>';
+    };
+    $('assetsIn').innerHTML = '<h2 style="margin-top:0">Música y texturas</h2><p class="muted">Sube los archivos cuando los tengas; se aplican al instante en la pantalla. Audio: mp3, ogg, wav, m4a. Imagen: png, jpg, webp, gif, svg. Máx. 30 MB por archivo. También puedes copiarlos directamente a la carpeta <code>data/assets/</code> del servidor con el nombre de la ranura (p. ej. <code>music_wall.mp3</code>).</p>' +
+      '<h3 style="color:var(--gold)">Música y efectos</h3><table>' + OCC.AUDIO_SLOTS.map(function (s) { return slot(s, true); }).join('') + '</table>' +
+      '<h3 style="color:var(--gold)">Texturas e imágenes</h3><table>' + OCC.IMAGE_SLOTS.map(function (s) { return slot(s, false); }).join('') + '</table>' +
+      '<div class="err" id="aerr"></div><div class="row"><button class="btn alt" onclick="this.closest(\'.modal\').classList.remove(\'open\')">Cerrar</button></div>';
+  }
+  $('assetsIn').addEventListener('change', async function (e) {
+    var inp = e.target.closest('input[type=file]'); if (!inp || !inp.files[0]) return;
+    var f = inp.files[0], ext = (f.name.split('.').pop() || '').toLowerCase();
+    $('aerr').textContent = 'Subiendo ' + f.name + '…';
+    try {
+      var r = await fetch('/api/asset?room=' + room + '&token=' + encodeURIComponent(token) + '&slot=' + inp.dataset.slot + '&ext=' + ext, { method: 'POST', body: f });
+      var j = await r.json().catch(function () { return {}; });
+      if (!r.ok) throw new Error(j.error || 'Error ' + r.status);
+      $('aerr').textContent = '';
+    } catch (err) { $('aerr').textContent = err.message; }
+  });
+  $('assetsIn').addEventListener('click', async function (e) {
+    var d = e.target.closest('[data-del]'); if (!d) return;
+    await fetch('/api/asset?room=' + room + '&token=' + encodeURIComponent(token) + '&slot=' + d.dataset.del, { method: 'DELETE' });
+  });
+  // Refresca la lista de recursos cuando llegan cambios con la ventana abierta
+  var lastAssets = '';
+  setInterval(function () {
+    if (!st || !$('mAssets').classList.contains('open')) return;
+    var k = JSON.stringify(st.assets); if (k !== lastAssets) { lastAssets = k; renderAssets(); }
+  }, 600);
+})();
+
+</script>
 </body>
 </html>

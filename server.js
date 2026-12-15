@@ -1,7 +1,7 @@
 'use strict';
 /* Servidor de "Conexiones" — sin dependencias externas (solo Node >= 18). */
 const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto');
-const C = require('./public/js/common.js');
+const C = require('./src/js/common.js');
 
 const PORT = process.env.PORT || 3000;
 const HOST_PIN = process.env.HOST_PIN || '';
@@ -29,7 +29,7 @@ const conns = new Map();     // pid -> nº de conexiones
 
 function freshState() {
   return {
-    scene: 'lobby', round: 0, turn: 1,
+    scene: 'lobby', round: 0, turn: 1, start: { 1: 0, 2: 0 },   // start: equipo que empieza cada ronda (0 = sin decidir)
     teams: [{ name: 'Equipo 1', score: 0 }, { name: 'Equipo 2', score: 0 }],
     used: { 1: {}, 2: {}, 3: {} }, q: null, wall: null, vow: null, tie: null, buzzTurnOnly: false,
     buzz: { open: false, allow: [1, 2], first: null },
@@ -107,7 +107,7 @@ function view(room, host) {
   const hideScores = !host && s.scene === 'vowels';   // en vocales solo el presentador ve el marcador y el reloj
   const v = {
     code: room.code, now: Date.now(), ver: s.ver, packVer: room.packVer, title: p.title,
-    scene: s.scene, round: s.round, turn: s.turn,
+    scene: s.scene, round: s.round, turn: s.turn, start: s.start || { 1: 0, 2: 0 },
     teams: hideScores ? s.teams.map(t => ({ name: t.name, score: null })) : s.teams,
     players: Object.values(room.players).map(pl => ({ id: pl.id, name: pl.name, team: pl.team, captain: !!pl.captain && (pl.team === 1 || pl.team === 2), online: (conns.get(pl.id) || 0) > 0 })),
     captainOnly: CAPTAIN_ROUNDS.includes(s.round),
@@ -144,7 +144,7 @@ function view(room, host) {
       idx: w.idx, team: w.team, control: w.control, status: w.status, strikes: w.strikes,
       lives: st.wallLives, free: st.wallFree, found, tiles, selected: w.selected, flash: w.flash,
       connPts: w.connPts, scored: w.scored, shownConn: w.shownConn,
-      pointsGroups: Math.max(0, w.found.filter(f => !f.forced).length * st.wallGroupPts + (allFound ? st.wallBonus : 0) - (w.autoPts || 0)),
+      bonusReady: allFound, bonusGiven: !!w.bonusGiven, bonusPts: st.wallBonus,
     };
   }
   if (s.vow && p.r4[s.vow.cat]) {
@@ -186,6 +186,7 @@ function musicSlot(s) {
   if (s.scene === 'vowels') return 'music_round4';
   return '';
 }
+function endQuestion(s) { if (s.q && !s.q.turnDone) { s.q.turnDone = true; s.turn = 3 - s.turn; } }   // al terminar una pregunta (respuesta revelada o puntuada) el turno pasa al otro equipo, una sola vez por pregunta
 function turnRound(s) { return s.scene === 'question' && !!s.q && (s.q.round === 1 || s.q.round === 2); }   // rondas 1-2: música que se para al pulsar y solo pulsa el equipo con el turno
 function buzzHalt(s) { const t = s.timer; if (t.running) { t.remaining = timerLeft(t); t.running = false; } musicPause(s); }   // pulsación en rondas 1-2: pausa reloj y música
 function vowOpen(s, force) {   // ronda 4: pulsadores abiertos y reiniciados para ambos equipos mientras quede tiempo
@@ -228,7 +229,7 @@ function wallTap(room, id, who) {
     w.flash = { n: w.flash.n + 1, kind: 'ok', ids }; fx(s, 'wallFound');
     if (w.found.length === 3) { const last = [0, 1, 2, 3].find(x => !w.found.some(f => f.g === x)); w.found.push({ g: last, forced: false }); wallAuto(s, w, st.wallGroupPts, 'Muro · grupo'); }
     if (w.found.length >= 4) {
-      if (!w.found.some(f => f.forced)) { wallAuto(s, w, st.wallBonus, 'Muro · bonus'); musicStop(s); fx(s, 'wallComplete'); }   // todos los grupos encontrados por los jugadores: se corta la música y suena la fanfarria
+      if (!w.found.some(f => f.forced)) { musicStop(s); fx(s, 'wallComplete'); }   // todos los grupos encontrados por los jugadores: se corta la música y suena la fanfarria
       finishWall(room);
     }
   } else {
@@ -286,13 +287,13 @@ function hostAction(room, b) {
       else { if (!(i >= 0 && i < s.q.shown && q.clues[i] && q.clues[i].t === 'aud')) throw E('Esa pista no es un sonido visible'); s.q.play = { i, nonce: s.q.play.nonce + 1, on: true }; }
       break;
     }
-    case 'revealQ': { const q = needQ(); s.q.shown = Math.max(1, q.clues.length); s.q.revealed = true; fx(s, 'reveal'); break; }
+    case 'revealQ': { const q = needQ(); s.q.shown = Math.max(1, q.clues.length); s.q.revealed = true; fx(s, 'reveal'); endQuestion(s); break; }
     case 'hideQ': needQ(); s.q.revealed = false; break;
     case 'award': {
       const qd = needQ(); const tbl = s.q.round === 1 ? st.scoring1 : st.scoring2;
       const pts = b.kind === 'steal' ? st.steal : (tbl[Math.min(Math.max(1, s.q.shown), tbl.length) - 1] ?? tbl[tbl.length - 1]);
       addScore(s, team, pts, (C.ROUND_NAMES[s.q.round]) + (b.kind === 'steal' ? ' · robo' : ' · acierto')); fx(s, 'correct');
-      s.q.shown = Math.max(1, qd.clues.length); s.q.revealed = true; break;   // al puntuar se revela la solución
+      s.q.shown = Math.max(1, qd.clues.length); s.q.revealed = true; endQuestion(s); break;   // al puntuar se revela la solución y el turno pasa al otro equipo
     }
     case 'score': {
       const delta = clamp(+b.delta || 0, -100, 100);
@@ -303,11 +304,16 @@ function hostAction(room, b) {
     case 'undo': {
       const e = s.log.pop(); if (!e) break;
       s.teams[e.team - 1].score -= e.delta;
-      if (e.flag && s.wall) { if (e.flag === 'auto') s.wall.autoPts = Math.max(0, (s.wall.autoPts || 0) - e.delta); else if (e.flag === 'wallScored') { s.wall.scored = false; s.wall.autoPts = Math.max(0, (s.wall.autoPts || 0) - e.delta); } else if (e.flag.startsWith('conn')) s.wall.connPts[+e.flag.slice(4)] = false; }
+      if (e.flag && s.wall) { if (e.flag === 'bonus') s.wall.bonusGiven = false; else if (e.flag.startsWith('conn')) s.wall.connPts[+e.flag.slice(4)] = false; }
       break;
     }
     case 'team': s.teams[team - 1].name = String(b.name || '').slice(0, 30) || ('Equipo ' + team); break;
     case 'turn': s.turn = team; break;
+    case 'startTeam': {              // rondas 1 y 2: quién empieza (0 = volver a decidir; random = sorteo)
+      const r = +b.round === 2 ? 2 : 1; s.start = s.start || { 1: 0, 2: 0 };
+      const t = b.random ? crypto.randomInt(2) + 1 : (+b.team === 1 || +b.team === 2 ? +b.team : 0);
+      s.start[r] = t; if (t) { s.turn = t; fx(s, 'glyph'); } break;
+    }
 
     case 'buzz':
       if (b.op === 'open') {
@@ -343,7 +349,7 @@ function hostAction(room, b) {
       const wi = +b.wall; if (!p.r3[wi]) throw E('Muro inexistente');
       if (!C.wallFilled(p.r3[wi])) throw E('Ese muro está incompleto (necesita 16 fichas). Complétalo en «Contenido».');
       s.used[3][wi] = true;
-      s.wall = { idx: wi, team, control: b.control === 'host' ? 'host' : 'team', order: shuffle([...Array(16).keys()]), found: [], selected: [], strikes: 0, status: 'hidden', shownConn: [false, false, false, false], connPts: [false, false, false, false], scored: false, autoPts: 0, flash: { n: 0, kind: '', ids: [] } };
+      s.wall = { idx: wi, team, control: b.control === 'host' ? 'host' : 'team', order: shuffle([...Array(16).keys()]), found: [], selected: [], strikes: 0, status: 'hidden', shownConn: [false, false, false, false], connPts: [false, false, false, false], scored: false, bonusGiven: false, flash: { n: 0, kind: '', ids: [] } };
       s.scene = 'wall'; s.round = 3;
       const d = st.wallSeconds * 1000; s.timer = { duration: d, running: false, endsAt: 0, remaining: d };
       s.buzz = { open: false, allow: [1, 2], first: null }; musicStop(s); break;
@@ -380,12 +386,11 @@ function hostAction(room, b) {
       if (w.connPts[g]) throw E('Esa conexión ya se puntuó (usa Deshacer)');
       w.connPts[g] = true; w.shownConn[g] = true; addScore(s, w.team, st.wallConnPts, 'Muro · conexión', 'conn' + g); fx(s, 'correct'); break;
     }
-    case 'wallScore': {
-      const w = needWall(); if (w.scored) throw E('Los puntos del muro ya se aplicaron (usa Deshacer)');
-      const allFound = w.found.length === 4 && !w.found.some(f => f.forced);
-      const pts = w.found.filter(f => !f.forced).length * st.wallGroupPts + (allFound ? st.wallBonus : 0) - (w.autoPts || 0);   // lo que no se haya sumado ya solo
-      if (pts <= 0) throw E('Los puntos de los grupos ya se han sumado');
-      w.scored = true; w.autoPts = (w.autoPts || 0) + pts; addScore(s, w.team, pts, 'Muro · grupos' + (allFound ? ' + bonus' : ''), 'wallScored'); fx(s, 'correct'); break;
+    case 'wallBonus': {              // bonus por completar el muro (lo das tú con un botón)
+      const w = needWall(), allFound = w.found.length === 4 && !w.found.some(f => f.forced);
+      if (!allFound) throw E('El bonus es solo si los jugadores han encontrado los cuatro grupos');
+      if (w.bonusGiven) throw E('El bonus ya se sumó (usa Deshacer)');
+      w.bonusGiven = true; addScore(s, w.team, st.wallBonus, 'Muro · bonus', 'bonus'); fx(s, 'correct'); break;
     }
 
     case 'vstart': {                 // muestra solo la categoría
