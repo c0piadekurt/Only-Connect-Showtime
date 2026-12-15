@@ -49,7 +49,8 @@ La regla la valida el servidor (no solo la pantalla). En ordenador, el pulsador 
 ## Cómo funciona cada ronda
 
 - **R1 y R2 (6 jeroglíficos: dos juncos, león, lino retorcido, víbora cornuda, agua, ojo de Horus)**: eliges un jeroglífico y la pantalla muestra las casillas vacías. Al pulsar **Empezar** (o `T`) arranca el reloj de 40 s, sale la 1.ª pista y **se abren los pulsadores** solo para el equipo que tiene el turno (cámbialo con «Turno»; para un robo, abre los pulsadores solo al otro equipo). Cuando alguien pulsa, **el reloj y la música se paran** (al darle a Empezar/`T` continúan donde se quedaron). Las demás pistas las sacas tú. **Al pulsar cualquier botón de puntos (acierto o robo) se revela la solución sola.** Cada pista puede ser **texto, imagen o sonido**; los sonidos suenan en la pantalla al salir y puedes repetirlos o pararlos desde el control.
-- **R3**: los puntos de cada **grupo encontrado** (y el bonus al resolver el muro entero) se suman **solos** al equipo que juega; los grupos que muestres tú no puntúan. Las conexiones explicadas las sigues puntuando tú con «+ conexión». El botón «Puntuar grupos pendientes» solo sirve si has deshecho algún punto automático.
+- **R1 y R2 · turnos**: al entrar en una de estas rondas, el control muestra primero la pantalla **«¿Quién empieza?»** (elegir equipo, sortear con 🎲 o mantener el turno actual). Después, **el turno cambia solo al otro equipo al terminar cada pregunta** (cuando se revela la respuesta o se puntúa), una sola vez por pregunta. Sigues pudiendo cambiarlo a mano con los botones «Turno».
+- **R3**: cada **grupo encontrado** por los jugadores suma sus puntos solo al equipo que juega el muro; al encontrar el 3.º, el 4.º se completa solo y también suma (2 puntos en total). Los grupos que muestres tú no puntúan. El **bonus por completar el muro** lo das tú con el botón «+2 bonus por completar el muro» (solo se activa si los jugadores encontraron los cuatro grupos). Las conexiones explicadas las sigues puntuando tú con «+ conexión».
 - **R3**: el selector muestra siempre las dos opciones, **león (izquierda, muro 1) y agua (derecha, muro 2)**. Cuando el muro acaba (tiempo o 3 fallos) tienes «Mostrar los grupos que faltan» **sin decir las conexiones**; las conexiones se muestran después, una a una. Al marcar una ficha suena un efecto (`sfx_wall_tap`).
 - **R4**: tres pasos: la **categoría** sola → la **pista** (solo la actual, con la categoría arriba) → la **solución**; la siguiente pista la sacas tú (no hay avance automático). **Si sumas puntos a un equipo mientras hay una pista en pantalla, la solución se revela sola**; al restar no pasa nada. Al mostrar la **1.ª pista de la primera categoría** arranca el reloj (1:30) y se abren los pulsadores; el reloj **no se detiene al cambiar de categoría** ni al pulsar, y al acabarse el tiempo los pulsadores se **cierran solos**. Cada vez que pasas a otra pista, los pulsadores se reinician. El reloj y el marcador **solo los ves tú**; el público y los jugadores no los ven en esta ronda.
 - **R5 · Desempate** (si tras la ronda 4 hay empate): botón **R5 Desempate** del control. Eliges una de las pistas de vocales perdidas **sin categoría** (se cargan en «Contenido» → «R5 Desempate», hasta 5), «Mostrar pista y abrir pulsadores» y **solo los capitanes** pueden pulsar. Cuando pulsa uno, marcas **Acierto** (gana su equipo) o **Fallo** (gana el rival automáticamente); se muestra la solución y el ganador, también en el marcador final. No hay reloj. «Deshacer veredicto» vuelve a abrir los pulsadores.
@@ -122,14 +123,16 @@ Botón **✎ Contenido** del control, también durante la partida:
 
 ```
 server.js            servidor (salas, estado, acciones, recursos, persistencia)
-public/index.html    inicio: crear/unirse
-public/host.html     control del presentador   (js/host.js, js/editor.js)
-public/screen.html   pantalla pública          (js/audio.js)
-public/play.html     mando de jugador
-public/js/render.js  dibujo de escenas (compartido por las tres)
-public/js/common.js  reglas, ranuras y utilidades (compartido servidor/cliente)
+build.js             genera las páginas autónomas de public/ a partir de src/
+src/pages/*.html     plantillas de cada página (index, host, screen, play)
+src/js/*.js          código del navegador (render, audio, host, editor…) + common.js (compartido con el servidor)
+src/css/app.css      estilos
+public/*.html        PÁGINAS FINALES: cada una es un único .html con su CSS y JavaScript incrustados (generadas con `node build.js`)
+public/sample-pack.json   concurso de ejemplo
 data/                partidas (rooms.json), recursos (assets/) y pistas multimedia (media/) — se crea solo
 ```
+
+**Si modificas algo de `src/`, ejecuta `node build.js`** (o `npm run build`) para regenerar `public/*.html`. El servidor sirve solo lo que hay en `public/`.
 
 ## Notas
 

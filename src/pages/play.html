@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Jugador · Conexiones</title>
+<link rel="stylesheet" href="/css/app.css">
+<style>
+  html, body { overflow: hidden; height: 100%; overscroll-behavior: none; }
+  #app { display: flex; flex-direction: column; height: 100dvh; }
+  #top { padding: 8px 12px; display: flex; justify-content: space-between; align-items: center; font: 600 .9rem system-ui; background: #08102b; border-bottom: 1px solid var(--line); }
+  #root { flex: 1; min-height: 0; }
+  #snd { background: transparent; border: 1px solid var(--line); color: var(--ink); border-radius: 8px; padding: 3px 8px; font-size: 1rem; cursor: pointer; }
+  #snd.warn { border-color: #ff8a80; color: #ff8a80; font-size: .8rem; }
+  #buzzbar { padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); background: #08102b; border-top: 1px solid var(--line); }
+  #buzz { width: 100%; height: 96px; border: 0; border-radius: 16px; font: 800 1.7rem system-ui; letter-spacing: .05em; color: #fff; background: #555; transition: transform .05s; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+  #buzz.ready { background: #d6382f; box-shadow: 0 6px 0 #8f1f19; }
+  #buzz.ready:active { transform: translateY(5px); box-shadow: 0 1px 0 #8f1f19; }
+  #buzz.won { background: #2c9c5a; }
+  #join { position: fixed; inset: 0; z-index: 10; background: var(--bg); display: flex; align-items: center; justify-content: center; padding: 16px; }
+  #join .card { width: 100%; max-width: 420px; }
+  .teamsel { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
+  .teamsel label { flex: 1 1 40%; margin: 0; padding: 12px; border: 2px solid var(--line); border-radius: 10px; text-align: center; color: var(--ink); cursor: pointer; }
+  .teamsel input { display: none; }
+  .teamsel input:checked + span { font-weight: 700; }
+  .teamsel label:has(input:checked) { border-color: var(--gold); background: #223a7a; }
+  .capt { display: flex; align-items: center; gap: 10px; margin-top: 12px; padding: 12px; border: 2px solid var(--line); border-radius: 10px; cursor: pointer; color: var(--ink); }
+  .capt input { width: 22px; height: 22px; flex: none; margin: 0; accent-color: var(--gold); }
+  .capt small { display: block; color: var(--dim); font-size: .8rem; margin-top: 2px; }
+  .capt:has(input:checked) { border-color: var(--gold); background: #223a7a; }
+  .capt[hidden] { display: none; }
+  #buzz.locked { background: #3a3f55; font-size: 1.1rem; }
+  #keyhint { text-align: center; font: .75rem system-ui; color: var(--dim); margin-top: 6px; display: none; }
+  @media (hover: hover) and (pointer: fine) { #keyhint { display: block; } }
+  #msg { text-align: center; font: .85rem system-ui; color: var(--dim); min-height: 1.3em; margin-bottom: 6px; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="top"><span id="who">—</span><span><button id="snd" type="button">🔇</button> <span id="conn" class="muted"></span></span></div>
+  <div id="root" data-render></div>
+  <div id="buzzbar"><div id="msg"></div><button id="buzz" disabled>PULSADOR</button><div id="keyhint">Barra espaciadora = pulsar</div></div>
+</div>
+<div id="join" hidden>
+  <div class="card">
+    <h2>Unirse a la sala <span id="jcode"></span></h2>
+    <label>Tu nombre</label><input id="jname" maxlength="20" autocomplete="nickname">
+    <label>Tu equipo</label>
+    <div class="teamsel" id="jteams"></div>
+    <label class="capt" id="jcaptwrap" for="jcapt"><input type="checkbox" id="jcapt"><span><b>⭐ Soy el capitán del equipo</b><small>Solo el capitán pulsa en las rondas 1, 2 y 3. En la ronda 4 pulsa cualquiera.</small></span></label>
+    <div class="err" id="jerr"></div>
+    <div class="row" style="margin-top:12px"><button class="btn grow" id="jgo">Entrar</button></div>
+  </div>
+</div>
+<script src="/js/common.js"></script>
+<script src="/js/client.js"></script>
+<script src="/js/render.js"></script>
+<script src="/js/audio.js"></script>
+<script>
+(function () {
+  var $ = function (i) { return document.getElementById(i); };
+  var room = (OC.qs.room || '').toUpperCase();
+  if (!room) { document.body.innerHTML = '<div class="page"><p>Falta el código de sala. <a href="/">Volver</a></p></div>'; return; }
+  var key = 'oc_pl_' + room, me = null, last = null, conn = null, joined = false;
+  try { me = JSON.parse(localStorage.getItem(key)); } catch (e) {}
+
+  function amCaptain() {
+    if (!last || !me) return false;
+    var p = last.players.filter(function (x) { return x.id === me.pid; })[0];
+    return !!(p && p.captain);
+  }
+  /* ---------- Sonido (música y efectos también en el mando) ---------- */
+  var muted = false, blocked = false;
+  try { muted = localStorage.getItem('oc_muted') === '1'; } catch (e) {}
+  OCAudio.setMuted(muted);
+  function sndUi() {
+    var b = $('snd'), on = OCAudio.isEnabled();
+    b.className = !muted && (!on || blocked) ? 'warn' : '';
+    b.textContent = muted ? '🔇' : !on || blocked ? '🔊 Activar sonido' : '🔊';
+    b.title = muted ? 'Sonido silenciado: toca para activarlo' : 'Toca para silenciar';
+  }
+  OCAudio.onProblem(function (p) { blocked = !!(p && p.kind === 'blocked'); sndUi(); });
+  function unlock() { if (muted) return; OCAudio.enable(); OCAudio.retry(); blocked = false; if (last) OCAudio.update(last); sndUi(); }
+  // cualquier toque o tecla (un gesto del usuario) activa el audio: los navegadores no dejan hacerlo solos
+  ['pointerup', 'click', 'touchend', 'keydown'].forEach(function (n) {
+    document.addEventListener(n, function f() { if (OCAudio.isEnabled()) document.removeEventListener(n, f, true); else unlock(); }, true);
+  });
+  $('snd').addEventListener('click', function (e) {
+    e.stopPropagation();
+    if (!muted && (!OCAudio.isEnabled() || blocked)) { unlock(); return; }
+    muted = !muted; OCAudio.setMuted(muted);
+    try { localStorage.setItem('oc_muted', muted ? '1' : '0'); } catch (x) {}
+    if (!muted) unlock(); else sndUi();
+  });
+  sndUi();
+
+  function myTeam() {
+    if (!last || !me) return 0;
+    var p = last.players.filter(function (x) { return x.id === me.pid; })[0];
+    return p ? p.team : me.team;
+  }
+  function connect() {
+    if (conn) conn.close();
+    conn = OC.connect({
+      room: room, role: 'player', pid: me && me.pid, onState: onState,
+      onStatus: function (s) { $('conn').textContent = s === 'ok' ? '' : s === 'closed' ? 'Sala no encontrada' : 'Reconectando…'; },
+    });
+  }
+  function onState(st) {
+    last = st; Render.applyTextures(st.assets); OCAudio.update(st); sndUi();
+    if (!joined) {
+      if (me && st.players.some(function (p) { return p.id === me.pid; })) joined = true;
+      else if (me) { rejoin(); }
+      else showJoin(st);
+    }
+    var t = myTeam(), w = st.wall;
+    var canTap = !!(w && t && amCaptain() && w.control === 'team' && w.team === t && w.status === 'playing' && st.timer.running);   // en el muro solo toca el capitán
+    Render.render($('root'), st, { canTap: canTap, onTap: function (id) { send({ type: 'wallTap', tile: id }); } });
+    $('who').innerHTML = me ? OC.esc(me.name) + ' · <span class="' + (t ? 't' + t + 'c' : '') + '">' + (t ? OC.esc(st.teams[t - 1].name) : 'Espectador') + '</span>' + (amCaptain() ? ' · ⭐ Capitán' : '') : '—';
+    updateBuzz(st, t);
+    var hint = wallHint(st, t); if (hint && !st.buzz.open && !st.buzz.first) $('msg').textContent = hint;
+  }
+  // Mensaje de ayuda durante el muro: por qué se puede (o no) tocar las fichas
+  function wallHint(st, t) {
+    var w = st.wall; if (st.scene !== 'wall' || !w || !t) return '';
+    if (w.team !== t) return 'Este muro lo juega el otro equipo';
+    if (w.control !== 'team') return 'El presentador toca las fichas de vuestro muro';
+    if (!amCaptain()) return 'En el muro solo toca las fichas vuestro capitán';
+    if (w.status === 'done') return 'Muro terminado';
+    if (w.status !== 'playing' || !st.timer.running) return 'Eres el capitán: podrás tocar las fichas cuando corra el reloj';
+    return '⭐ Toca las fichas: eres el capitán';
+  }
+  function updateBuzz(st, t) {
+    var b = $('buzz'), m = $('msg'), f = st.buzz.first;
+    b.className = ''; b.disabled = true;
+    if (!t) { b.textContent = 'ESPECTADOR'; m.textContent = 'Los espectadores no pueden pulsar'; return; }
+    if (f) {
+      var mine = f.pid === (me && me.pid);
+      b.textContent = mine ? '¡HAS PULSADO!' : '🔔 ' + OC.esc(st.teams[f.team - 1].name).toUpperCase();
+      b.className = mine ? 'won' : ''; m.textContent = mine ? 'Responde al presentador' : 'Ha pulsado ' + f.name; return;
+    }
+    if (st.captainOnly && !amCaptain()) {
+      b.textContent = 'SOLO PULSA EL CAPITÁN'; b.className = 'locked';
+      m.textContent = st.buzz.open && st.buzz.allow.indexOf(t) >= 0 ? 'Decidid con vuestro capitán: él pulsa' : (st.scene === 'wall' && st.wall && st.wall.control === 'team' && st.wall.team === t ? 'Tenéis el control del muro' : 'En las rondas 1, 2, 3 y en el desempate solo pulsa el capitán'); return;
+    }
+    if (st.buzz.open && st.buzz.allow.indexOf(t) >= 0) { b.textContent = 'PULSAR'; b.className = 'ready'; b.disabled = false; m.textContent = amCaptain() && st.captainOnly ? '¡Pulsadores abiertos! Eres el capitán' : '¡Pulsadores abiertos!'; }
+    else if (st.buzz.open) { b.textContent = 'NO ES VUESTRO TURNO'; m.textContent = ''; }
+    else { b.textContent = 'PULSADOR CERRADO'; m.textContent = st.scene === 'wall' && st.wall && st.wall.control === 'team' && st.wall.team === t ? 'Tenéis el control del muro' : ''; }
+  }
+  async function send(a) {
+    try { await OC.api('/api/action', { body: Object.assign({ room: room, pid: me.pid }, a) }); }
+    catch (e) { $('msg').textContent = e.message; }
+  }
+  function pressBuzz() {
+    if ($('buzz').disabled || !me) return;
+    if (navigator.vibrate) navigator.vibrate(60);
+    send({ type: 'buzz' });
+  }
+  $('buzz').addEventListener('pointerdown', function (e) { e.preventDefault(); pressBuzz(); });
+  // Ordenador: la barra espaciadora acciona el pulsador
+  document.addEventListener('keydown', function (e) {
+    if (e.code !== 'Space' && e.key !== ' ') return;
+    var tag = (e.target && e.target.tagName) || '';
+    if (/INPUT|TEXTAREA|SELECT/.test(tag) || !$('join').hidden) return;   // escribiendo el nombre o sin haber entrado aún
+    e.preventDefault();                                                   // evita que la página baje o que "pulse" un botón con foco
+    if (e.repeat) return;
+    pressBuzz();
+  });
+  document.addEventListener('keyup', function (e) { if (e.code === 'Space') e.preventDefault(); });
+
+  /* ---------- Alta ---------- */
+  function showJoin(st) {
+    $('join').hidden = false; $('jcode').textContent = room;
+    if (!$('jteams').children.length || $('jteams').dataset.v !== st.teams.map(function (t) { return t.name; }).join('|')) {
+      $('jteams').dataset.v = st.teams.map(function (t) { return t.name; }).join('|');
+      var sel = ($('jteams').querySelector('input:checked') || {}).value || '1';
+      $('jteams').innerHTML = [1, 2, 0].map(function (t) {
+        return '<label><input type="radio" name="team" value="' + t + '"' + (String(t) === sel ? ' checked' : '') + '><span>' + (t ? OC.esc(st.teams[t - 1].name) : 'Solo mirar') + '</span></label>';
+      }).join('');
+      syncCapt();
+    }
+  }
+  async function join(name, team, captain) {
+    var r = await OC.api('/api/join', { body: { room: room, name: name, team: team, captain: !!captain && team > 0, pid: me && me.pid } });
+    me = { pid: r.pid, name: name, team: team, captain: !!captain && team > 0 };
+    try { localStorage.setItem(key, JSON.stringify(me)); } catch (e) {}
+    joined = true; $('join').hidden = true; connect();
+  }
+  async function rejoin() { try { joined = true; await join(me.name, me.team, me.captain); } catch (e) { joined = false; me = null; showJoin(last); } }
+  $('jgo').onclick = async function () {
+    var name = $('jname').value.trim(); if (!name) { $('jerr').textContent = 'Escribe tu nombre'; return; }
+    var team = +(document.querySelector('input[name=team]:checked') || {}).value || 0;
+    try { await join(name, team, $('jcapt').checked); } catch (e) { $('jerr').textContent = e.message; }
+  };
+  // El capitán solo tiene sentido si se juega en un equipo
+  function syncCapt() { var t = +(document.querySelector('input[name=team]:checked') || {}).value || 0; $('jcaptwrap').hidden = !t; if (!t) $('jcapt').checked = false; }
+  $('jteams').addEventListener('change', syncCapt);
+  connect();
+})();
+</script>
+</body>
+</html>

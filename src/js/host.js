@@ -68,6 +68,8 @@
     } else if (sc === 'intro') {
       title = 'Introducción · Ronda ' + st.round;
       h = '<div class="muted">' + esc(st.rule) + '</div><div class="row" style="margin-top:10px">' + (st.round <= 2 ? B('Ir a los jeroglíficos →', 'grid', { round: st.round }, 'good') : st.round === 3 ? B('Elegir muro →', 'wallPick', {}, 'good') : st.round === 5 ? B('Ir al desempate →', 'scene', { scene: 'tiebreak' }, 'good') : B('Elegir categoría →', 'scene', { scene: 'vowels' }, 'good')) + '</div>';
+    } else if (sc === 'grid' && !(st.start && st.start[st.round === 2 ? 2 : 1])) {
+      h = starterPanel(); title = 'Ronda ' + st.round + ' · ¿Quién empieza?';
     } else if (sc === 'grid' || sc === 'question' || ((sc === 'wall' || sc === 'vowels') && false)) {
       h = questionPanel(); title = 'Ronda ' + st.round + ' · ' + OCC.ROUND_NAMES[st.round];
     } else if (sc === 'wall' || sc === 'wallpick') { h = wallPanel(); title = 'Ronda 3 · El muro'; }
@@ -84,8 +86,16 @@
     return esc(c.text);
   }
 
+  function starterPanel() {   // pantalla previa a las rondas 1 y 2: decidir qué equipo empieza
+    var r = st.round === 2 ? 2 : 1;
+    return '<div class="muted" style="margin-bottom:10px">Elige qué equipo tiene el primer turno de la <b>Ronda ' + r + '</b>. Después de cada pregunta el turno pasa solo al otro equipo, y en estas rondas solo el equipo con el turno puede pulsar.</div>' +
+      '<div class="row" style="gap:12px">' + [1, 2].map(function (t) { return B('<span class="' + (t === 1 ? 't1c' : 't2c') + '">■</span> Empieza ' + tn(t), 'startTeam', { round: r, team: t }, 'good'); }).join('') + B('🎲 Sortear', 'startTeam', { round: r, random: true }, 'alt') + '</div>' +
+      '<div class="row" style="margin-top:12px">' + B('Mantener el turno actual (' + tn(st.turn) + ')', 'startTeam', { round: r, team: st.turn }, 'ghost') + '</div>';
+  }
+
   function questionPanel() {
     var r = st.round === 2 ? 2 : 1, list = r === 1 ? pack.r1 : pack.r2, cur = st.q && st.q.round === r ? st.q.idx : -1, h = '';
+    h += '<div class="row" style="margin-bottom:8px"><span class="muted">Empezó <b>' + tn(st.start[r] || 1) + '</b> · Turno ahora: <b>' + tn(st.turn) + '</b></span>' + B('Cambiar quién empieza', 'startTeam', { round: r, team: 0 }, 'ghost') + '</div>';
     h += '<div class="row">' + list.map(function (q, i) {
       var ok = OCC.filled(q);
       return '<button class="qbtn' + (st.used[r][i] ? ' used' : '') + (i === cur ? ' cur' : '') + '" ' + (ok ? '' : 'disabled') + ' data-a="pick" data-d=\'' + esc(JSON.stringify({ round: r, idx: i })) + '\'>' + HG(i) + ' ' + esc(G[i].name) +
@@ -144,7 +154,7 @@
         B('Mostrar conexión', 'wallReveal', { g: g }, 'alt', w.shownConn[g] ? 'disabled' : '') + ' ' +
         B('+' + pack.settings.wallConnPts + ' conexión', 'wallConn', { g: g }, 'good', w.connPts[g] ? 'disabled' : '') + '</td></tr>';
     }
-    h += '</table><div class="row" style="margin-top:10px">' + B('Puntuar grupos pendientes (+' + w.pointsGroups + ')', 'wallScore', {}, 'good', w.scored || w.pointsGroups <= 0 ? 'disabled' : '') + B('Mostrar todo (grupos y conexiones)', 'wallRevealAll') + B('↺ Reiniciar este muro', 'wallStart', { wall: w.idx, team: w.team, control: w.control }, 'ghost') + '</div>';
+    h += '</table><div class="row" style="margin-top:10px">' + B('+' + w.bonusPts + ' bonus por completar el muro', 'wallBonus', {}, 'good', !w.bonusReady || w.bonusGiven ? 'disabled' : '') + B('Mostrar todo (grupos y conexiones)', 'wallRevealAll') + B('↺ Reiniciar este muro', 'wallStart', { wall: w.idx, team: w.team, control: w.control }, 'ghost') + '</div>';
     return h;
   }
 
