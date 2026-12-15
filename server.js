@@ -208,6 +208,8 @@ function finishWall(room) {
   const t = s.timer; if (t.running) { t.remaining = timerLeft(t); t.running = false; }
 }
 function wallAuto(s, w, pts, reason) { if (pts > 0) { addScore(s, w.team, pts, reason, 'auto'); w.autoPts = (w.autoPts || 0) + pts; } }   // puntos que se suman solos
+const WALL_REVEAL_MS = 500;      // pausa entre marcar la 4.ª ficha y revelar si es correcta
+const wallBusy = new WeakSet();  // muros con una selección de 4 fichas esperando a revelarse (no se guarda en disco)
 function wallTap(room, id, who) {
   const s = room.state, w = s.wall, st = room.pack.settings;
   if (!w || w.status !== 'playing' || !s.timer.running) throw E('El muro no está en juego ahora mismo');
@@ -217,11 +219,17 @@ function wallTap(room, id, who) {
     if (who.team !== w.team) throw E('Este muro lo juega el otro equipo', 403);
     if (!who.captain) throw E('En el muro solo toca las fichas el capitán', 403);
   }
+  if (wallBusy.has(w)) return;     // mientras se espera a revelar la 4.ª ficha no se admiten más toques
   const g = id >> 2;
   if (w.found.some(f => f.g === g)) return;
   const k = w.selected.indexOf(id);
   if (k >= 0) w.selected.splice(k, 1); else if (w.selected.length < 4) { w.selected.push(id); fx(s, 'wallTap'); }
   if (w.selected.length < 4) return;
+  wallBusy.add(w);                 // 4.ª ficha marcada: se deja medio segundo antes de revelar si es correcta o no
+  setTimeout(() => { wallBusy.delete(w); if (room.state.wall === w && w.status === 'playing' && w.selected.length === 4) { wallResolve(room); touch(room); } }, WALL_REVEAL_MS);
+}
+function wallResolve(room) {
+  const s = room.state, w = s.wall, st = room.pack.settings;
   const ids = w.selected.slice(); w.selected = [];
   const gs = new Set(ids.map(t => t >> 2));
   if (gs.size === 1) {
