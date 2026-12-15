@@ -208,7 +208,7 @@ function finishWall(room) {
   const t = s.timer; if (t.running) { t.remaining = timerLeft(t); t.running = false; }
 }
 function wallAuto(s, w, pts, reason) { if (pts > 0) { addScore(s, w.team, pts, reason, 'auto'); w.autoPts = (w.autoPts || 0) + pts; } }   // puntos que se suman solos
-const WALL_REVEAL_MS = 500;      // pausa entre marcar la 4.ª ficha y revelar si es correcta
+const WALL_REVEAL_MS = 300;      // pausa entre marcar la 4.ª ficha y revelar si es correcta
 const wallBusy = new WeakSet();  // muros con una selección de 4 fichas esperando a revelarse (no se guarda en disco)
 function wallTap(room, id, who) {
   const s = room.state, w = s.wall, st = room.pack.settings;
